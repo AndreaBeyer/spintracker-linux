@@ -69,8 +69,8 @@ pub fn run() {
                 }
             });
 
-            // Update checks need the signing public key, which dev builds lack.
-            if !cfg!(debug_assertions) {
+            // Linux builds are distributed separately; upstream only publishes Windows updates.
+            if !cfg!(debug_assertions) && !cfg!(target_os = "linux") {
                 tauri::async_runtime::spawn(async move {
                     tokio::time::sleep(STARTUP_UPDATE_CHECK_DELAY).await;
                     updater::check(handle).await;
