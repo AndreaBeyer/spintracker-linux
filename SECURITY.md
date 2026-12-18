@@ -1,25 +1,13 @@
 # Security Policy
 
-## Supported versions
+## Linux releases
 
-Only the latest release receives security fixes. SpinTracker updates itself automatically; please make sure you are on the [latest version](https://github.com/florentvdry/spintracker/releases/latest).
+Report issues affecting the latest [SpinTracker for Linux release](https://github.com/AndreaBeyer/spintracker-linux/releases/latest) or the current `main` branch. Include the exact version or commit you tested. The Linux fork does not use the upstream Windows auto-updater; check this repository’s Releases page for updated Debian packages.
 
-## Reporting a vulnerability
+## Report a vulnerability privately
 
-**Please do not open a public issue for security problems.**
+Do not publish vulnerabilities, sensitive logs, or reproduction files in a public issue. If GitHub shows **Report a vulnerability** on the fork’s [Security page](https://github.com/AndreaBeyer/spintracker-linux/security), use it to contact the maintainers privately. If the button is unavailable, you can open a public issue asking for a private contact channel, without including any details about the vulnerability.
 
-Report privately through GitHub: [Report a vulnerability](https://github.com/florentvdry/spintracker/security/advisories/new).
+Include the affected version, distribution and architecture, a short description of the impact, and steps to reproduce using synthetic or fully anonymized data. Do not send real hand histories, local databases, credentials, or account details.
 
-Include:
-
-- a description of the issue and its impact
-- steps to reproduce (a minimal proof of concept if possible)
-- the affected version and your OS
-
-You can expect an acknowledgement within a few days. We will keep you informed while we investigate and release a fix, and credit you in the release notes if you wish.
-
-## Scope and data privacy
-
-SpinTracker stores everything locally (SQLite in the user data folder) and does not send hand histories anywhere. Issues of particular interest include path traversal in file import, local API (port `5050`) exposure, unsafe update handling and anything that could leak local data.
-
-If your report involves hand history files, **anonymize them** before sharing.
+Linux packaging, local imports and exports, and exposure of locally stored data are in scope. For a Windows-only issue, consult the [upstream security policy](https://github.com/florentvdry/spintracker/security/policy).
