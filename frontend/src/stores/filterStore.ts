@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { ipcService, type Json } from '@/services/ipcService'
 
-export type DateRange = 'all' | 'today' | 'week' | 'month' | 'custom' | 'session'
+export type DateRange = 'all' | 'today' | 'yesterday' | 'week' | 'month' | 'custom' | 'session'
 
 export interface SessionFilter {
   session_date: string
@@ -70,6 +70,11 @@ export function getDateRangeParams(
   switch (dateRange) {
     case 'today':
       return { dateFrom: formatDateTime(startOfDay(now)), dateTo: null }
+    case 'yesterday': {
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+      const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, -1)
+      return { dateFrom: formatDateTime(start), dateTo: formatDateTime(end) }
+    }
     case 'week': {
       const day = now.getDay()
       const monday = new Date(now)

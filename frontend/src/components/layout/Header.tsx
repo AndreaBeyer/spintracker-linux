@@ -76,6 +76,7 @@ export default function Header() {
 
   const mainDateFilters: { id: DateRange; label: string }[] = [
     { id: 'today', label: t('dashboard.filters.today') },
+    { id: 'yesterday', label: t('dashboard.filters.yesterday') },
     { id: 'week', label: t('dashboard.filters.week') },
     { id: 'month', label: t('dashboard.filters.month') },
     { id: 'all', label: t('dashboard.filters.all') },

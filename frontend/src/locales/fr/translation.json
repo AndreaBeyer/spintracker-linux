@@ -403,6 +403,7 @@
     "sessions_placeholder": "Vos sessions apparaîtront ici",
     "filters": {
       "today": "Aujourd'hui",
+      "yesterday": "Hier",
       "week": "Cette semaine",
       "month": "Ce mois",
       "all": "Tout",
