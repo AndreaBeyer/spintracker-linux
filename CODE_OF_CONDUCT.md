@@ -1,5 +1,7 @@
 # Contributor Covenant Code of Conduct
 
+This code of conduct applies to the independent SpinTracker for Linux fork.
+
 ## Our Pledge
 
 We as members, contributors, and maintainers pledge to make participation in our community a harassment-free experience for everyone, regardless of age, body size, visible or invisible disability, ethnicity, sex characteristics, gender identity and expression, level of experience, education, socio-economic status, nationality, personal appearance, race, religion, or sexual identity and orientation.
@@ -31,11 +33,11 @@ Maintainers are responsible for clarifying and enforcing our standards of accept
 
 ## Scope
 
-This Code of Conduct applies within all community spaces (GitHub and any other official channel), and also applies when an individual is officially representing the community in public spaces.
+This Code of Conduct applies to issues, pull requests, code reviews, and other interactions in the SpinTracker for Linux repository, and when someone officially represents the fork.
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the maintainers by using the [private vulnerability/contact channel on GitHub](https://github.com/florentvdry/spintracker/security/advisories/new). All complaints will be reviewed and investigated promptly and fairly, and the reporter's privacy will be respected.
+For harassment or abuse on GitHub, use [GitHub’s abuse reporting tools](https://docs.github.com/en/site-policy/acceptable-use-policies/github-reporting-abuse). Do not post sensitive details or other people’s private information in a public issue. Maintainers may moderate contributions and will handle reports discreetly.
 
 ## Enforcement Guidelines
 
