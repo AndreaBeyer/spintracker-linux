@@ -75,11 +75,11 @@ export default function Header() {
   const filteredAliases = useMemo(() => filters.aliases.filter((a) => a.name.toLowerCase().includes(needle)), [filters.aliases, needle])
 
   const mainDateFilters: { id: DateRange; label: string }[] = [
+    { id: 'all', label: t('dashboard.filters.all') },
     { id: 'today', label: t('dashboard.filters.today') },
     { id: 'yesterday', label: t('dashboard.filters.yesterday') },
     { id: 'week', label: t('dashboard.filters.week') },
     { id: 'month', label: t('dashboard.filters.month') },
-    { id: 'all', label: t('dashboard.filters.all') },
   ]
 
   const customLabel = (() => {
