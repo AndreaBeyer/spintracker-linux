@@ -12,7 +12,7 @@ Cette première version tourne nativement, sans Wine. Elle permet d’importer d
 
 Le paquet .deb **amd64 (x86-64)** a été essayé sur **Debian 13**. Il a été compilé sous Ubuntu 24.04 et devrait aussi fonctionner sur **Ubuntu 24.04 LTS** et d’autres distributions récentes basées sur Debian ou Ubuntu, si elles disposent de **glibc 2.39 ou plus récente**, de **GTK 3** et de **WebKitGTK 4.1**. Ces autres distributions n’ont pas été testées.
 
-Le code du portage est sur la [branche linux-port](https://github.com/AndreaBeyer/spintracker-linux/tree/linux-port). Les [instructions de compilation](https://github.com/AndreaBeyer/spintracker-linux/blob/linux-port/LINUX.md) y sont aussi disponibles.
+Le code du portage est sur la branche principale. Consulte les [instructions de compilation](LINUX.md).
 
 ## À propos du portage
 
@@ -22,6 +22,6 @@ Merci à Florent et à l’ensemble des contributeurs pour le logiciel d’origi
 
 ## English
 
-This is an independent Debian port of [SpinTracker for Windows](https://github.com/florentvdry/spintracker). [Andréa Beyer](https://github.com/AndreaBeyer) initiated the fork, scoped the first Linux version around post-session analysis, and tried the first .deb on her Debian PC before publication. Download the [Debian 13 amd64 package](https://github.com/AndreaBeyer/spintracker-linux/releases) or see the [Linux build instructions](https://github.com/AndreaBeyer/spintracker-linux/blob/linux-port/LINUX.md). The live HUD remains Windows-only.
+This is an independent Debian port of [SpinTracker for Windows](https://github.com/florentvdry/spintracker). [Andréa Beyer](https://github.com/AndreaBeyer) initiated the fork, scoped the first Linux version around post-session analysis, and tried the first .deb on her Debian PC before publication. Download the [Debian 13 amd64 package](https://github.com/AndreaBeyer/spintracker-linux/releases) or see the [Linux build instructions](LINUX.md). The live HUD remains Windows-only.
 
 **Linux compatibility:** The amd64 (x86-64) package was tried on **Debian 13**. It was built on Ubuntu 24.04 and is expected to work on **Ubuntu 24.04 LTS** and other recent Debian- or Ubuntu-based distributions that provide **glibc 2.39 or newer**, **GTK 3** and **WebKitGTK 4.1**. Those other distributions have not been tested.

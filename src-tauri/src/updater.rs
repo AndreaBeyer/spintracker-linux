@@ -23,6 +23,10 @@ fn emit(app: &AppHandle, payload: Value) {
 }
 
 pub async fn check(app: AppHandle) {
+    if cfg!(target_os = "linux") {
+        return emit(&app, json!({ "status": "not-available" }));
+    }
+
     emit(&app, json!({ "status": "checking" }));
 
     let updater = match app.updater() {

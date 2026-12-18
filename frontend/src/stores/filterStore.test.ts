@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { getDateRangeParams } from './filterStore'
 
 const none = { customDateFrom: null, customDateTo: null, selectedSession: null }
@@ -17,6 +17,18 @@ describe('getDateRangeParams', () => {
     midnight.setHours(0, 0, 0, 0)
     expect(new Date(`${dateFrom?.replace(' ', 'T')}Z`).getTime()).toBe(midnight.getTime())
     expect(dateTo).toBeNull()
+  })
+
+  it('covers the previous local day even when the clocks change', () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date(2026, 2, 30, 12))
+      const { dateFrom, dateTo } = getDateRangeParams({ dateRange: 'yesterday', ...none })
+      expect(new Date(`${dateFrom?.replace(' ', 'T')}Z`)).toEqual(new Date(2026, 2, 29))
+      expect(new Date(`${dateTo?.replace(' ', 'T')}Z`)).toEqual(new Date(2026, 2, 29, 23, 59, 59))
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('leaves the bounds open for "all"', () => {
