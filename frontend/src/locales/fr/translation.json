@@ -87,7 +87,7 @@
     "choose_folder": "Choisir un dossier",
     "detected": "Trouvé automatiquement",
     "unibet_hint": "Sélectionnez le dossier où Unibet enregistre ses exports automatiques (Documents\\Unibet Poker\\History\\Exports\\Automatic).",
-    "manual_rooms": "Betclic n'écrit plus les historiques de mains sur votre ordinateur : ils ne peuvent pas être importés automatiquement. Exportez-les depuis le client Betclic puis utilisez le bouton Importer.",
+    "betclic_hint": "Exportez vos historiques depuis Betclic et déposez chaque ZIP directement dans le dossier choisi. SpinTracker vérifie aussi ce dossier au démarrage.",
     "state": {
       "off": "Import auto désactivé",
       "nofolder": "Aucun dossier à surveiller",

@@ -154,6 +154,52 @@ impl Importer {
         Ok(results)
     }
 
+    /// Read entries in memory so archive paths never reach the filesystem.
+    pub(super) fn import_betclic_entries(&self, path: &Path) -> Result<usize> {
+        use std::io::Read;
+        const MAX_BYTES: u64 = 256 * 1024 * 1024;
+        const MAX_ENTRIES: usize = 4096;
+
+        let file = std::fs::File::open(path)?;
+        if file.metadata()?.len() > MAX_BYTES {
+            return Err(Error::Message("Betclic ZIP exceeds 256 MiB".into()));
+        }
+        let zip_error = |err: zip::result::ZipError| Error::Message(format!("Invalid Betclic ZIP: {err}"));
+        let mut archive = zip::ZipArchive::new(file).map_err(zip_error)?;
+        if archive.len() > MAX_ENTRIES {
+            return Err(Error::Message("Too many entries in Betclic ZIP".into()));
+        }
+        let mut remaining = MAX_BYTES;
+        let mut imported = 0;
+        let mut found = false;
+        let mut cache = SummaryCache::default();
+        for index in 0..archive.len() {
+            let entry = archive.by_index(index).map_err(zip_error)?;
+            let Some(name) = entry.enclosed_name() else { continue };
+            if !entry.is_file() || !name.extension().is_some_and(|ext| {
+                ext.eq_ignore_ascii_case("txt") || ext.eq_ignore_ascii_case("xml")
+            }) {
+                continue;
+            }
+            let mut bytes = Vec::new();
+            entry.take(remaining + 1).read_to_end(&mut bytes)?;
+            remaining = remaining.checked_sub(bytes.len() as u64)
+                .ok_or_else(|| Error::Message("Expanded Betclic ZIP exceeds 256 MiB".into()))?;
+            let text = decode_history(&bytes);
+            if get_parser(&sniff(&text)).is_some_and(|parser| parser.room_name() == "Betclic") {
+                found = true;
+                imported += self.import_text(path, text, &AtomicBool::new(false), &mut |_| {}, Some(&mut cache))?.imported;
+            }
+        }
+        if !found {
+            return Err(Error::Message("No Betclic hand history in ZIP".into()));
+        }
+        if imported > 0 {
+            players::update_player_stats(&*self.db.conn()?)?;
+        }
+        Ok(imported)
+    }
+
     /// `batch` is set when the caller imports a series of files and takes care of the work they
     /// share (see [`Importer::import_files`]).
     fn import_one(
@@ -168,7 +214,17 @@ impl Importer {
         }
         on_progress(ImportProgress { message: "Initializing pipeline...".into(), ..ImportProgress::default() });
 
-        let text = read_text_file(path)?;
+        self.import_text(path, read_text_file(path)?, cancel, on_progress, batch)
+    }
+
+    fn import_text(
+        &self,
+        path: &Path,
+        text: String,
+        cancel: &AtomicBool,
+        on_progress: &mut impl FnMut(ImportProgress),
+        batch: Option<&mut SummaryCache>,
+    ) -> Result<ImportSummary> {
         if summaries::is_poker_tracker_summary(&text) {
             // Read next to the hands of its folder: it holds no hand of its own.
             return Ok(ImportSummary::default());
@@ -504,7 +560,10 @@ pub(super) fn split_hands(text: &str, separator: &str) -> Vec<String> {
 
 /// Reads a text file, honouring a UTF-8 or UTF-16 byte-order mark; invalid bytes are replaced.
 pub(super) fn read_text_file(path: &Path) -> Result<String> {
-    let bytes = std::fs::read(path)?;
+    Ok(decode_history(&std::fs::read(path)?))
+}
+
+fn decode_history(bytes: &[u8]) -> String {
     let utf16 = |rest: &[u8], big_endian: bool| -> String {
         let units: Vec<u16> = rest
             .chunks_exact(2)
@@ -512,12 +571,12 @@ pub(super) fn read_text_file(path: &Path) -> Result<String> {
             .collect();
         String::from_utf16_lossy(&units)
     };
-    Ok(match bytes.as_slice() {
+    match bytes {
         [0xFF, 0xFE, rest @ ..] => utf16(rest, false),
         [0xFE, 0xFF, rest @ ..] => utf16(rest, true),
         [0xEF, 0xBB, 0xBF, rest @ ..] => String::from_utf8_lossy(rest).into_owned(),
         other => String::from_utf8_lossy(other).into_owned(),
-    })
+    }
 }
 
 #[cfg(test)]

@@ -31,8 +31,8 @@ const SWEEP_INTERVAL: Duration = Duration::from_secs(30);
 /// How often the worker wakes up to check its timers.
 const TICK: Duration = Duration::from_millis(250);
 
-/// Rooms whose files can be watched. Betclic only offers manual exports.
-const WATCHABLE_ROOMS: [&str; 2] = ["Winamax", "Unibet"];
+/// Rooms whose files can be watched.
+const WATCHABLE_ROOMS: [&str; 3] = ["Winamax", "Unibet", "Betclic"];
 
 /// Where Unibet writes its automatic exports, relative to the Documents folder.
 const UNIBET_EXPORT_FOLDER: [&str; 4] = ["Unibet Poker", "History", "Exports", "Automatic"];
@@ -253,12 +253,24 @@ pub fn set(app: &AppHandle, enabled: bool, folders: Vec<WatchedFolder>) -> Value
     json!({ "success": true })
 }
 
+fn is_zip(path: &Path) -> bool {
+    path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
+}
+
+fn accepts_file(path: &Path, folders: &[PathBuf], zip_folders: &[PathBuf]) -> bool {
+    if is_zip(path) {
+        path.parent().is_some_and(|parent| zip_folders.iter().any(|folder| folder == parent))
+    } else {
+        is_history_file(path) && folders.iter().any(|folder| path.starts_with(folder))
+    }
+}
+
 /// The history files a file-system event is about (creations and writes only).
 fn changed_history_files(event: Event) -> Vec<PathBuf> {
     if !matches!(event.kind, EventKind::Create(_) | EventKind::Modify(_)) {
         return Vec::new();
     }
-    event.paths.into_iter().filter(|p| is_history_file(p)).collect()
+    event.paths.into_iter().filter(|p| is_history_file(p) || is_zip(p)).collect()
 }
 
 struct Worker {
@@ -268,6 +280,7 @@ struct Worker {
     status: Arc<Mutex<Status>>,
     watcher: Option<RecommendedWatcher>,
     folders: Vec<PathBuf>,
+    zip_folders: Vec<PathBuf>,
     paused: bool,
     /// Settings still have to be applied (the backend was not ready yet, or a reload was asked).
     reload_due: bool,
@@ -288,6 +301,7 @@ impl Worker {
             status,
             watcher: None,
             folders: Vec::new(),
+            zip_folders: Vec::new(),
             paused: false,
             reload_due: true,
             pending: HashMap::new(),
@@ -300,7 +314,7 @@ impl Worker {
         loop {
             match self.rx.recv_timeout(TICK) {
                 Ok(Msg::Changed(path)) => {
-                    if !self.paused {
+                    if !self.paused && self.watcher.is_some() && accepts_file(&path, &self.folders, &self.zip_folders) {
                         self.pending.insert(path, Instant::now());
                     }
                 }
@@ -346,14 +360,25 @@ impl Worker {
         self.reload_due = false;
         self.watcher = None;
         self.pending.clear();
-        self.folders = all_folders(&settings.folders, detect_folders(&self.app)).iter().map(|f| PathBuf::from(&f.path)).filter(|p| p.is_dir()).collect();
+        self.folders.clear();
+        self.zip_folders.clear();
+        for folder in all_folders(&settings.folders, detect_folders(&self.app)) {
+            let path = PathBuf::from(folder.path);
+            if path.is_dir() {
+                if folder.room == "Betclic" {
+                    self.zip_folders.push(path);
+                } else {
+                    self.folders.push(path);
+                }
+            }
+        }
 
         if !settings.enabled {
             self.set_status(State::Off, None);
             return;
         }
         // Switched on but nothing to read: say so instead of looking switched off.
-        if self.folders.is_empty() {
+        if self.folders.is_empty() && self.zip_folders.is_empty() {
             self.set_status(State::NoFolder, None);
             return;
         }
@@ -384,6 +409,11 @@ impl Worker {
         for folder in &self.folders {
             watcher.watch(folder, RecursiveMode::Recursive)?;
         }
+        for folder in &self.zip_folders {
+            if !self.folders.contains(folder) {
+                watcher.watch(folder, RecursiveMode::NonRecursive)?;
+            }
+        }
         Ok(watcher)
     }
 
@@ -398,6 +428,31 @@ impl Worker {
                     Ok(true) => changed.push(path),
                     Ok(false) => {}
                     Err(err) => log::debug!("[auto-import] cannot check {}: {err}", path.display()),
+                }
+            }
+        }
+        for folder in &self.zip_folders {
+            let entries = match fs::read_dir(folder) {
+                Ok(entries) => entries,
+                Err(err) => {
+                    log::warn!("[auto-import] cannot list {}: {err}", folder.display());
+                    continue;
+                }
+            };
+            for entry in entries {
+                let path = match entry {
+                    Ok(entry) => entry.path(),
+                    Err(err) => {
+                        log::warn!("[auto-import] cannot read folder entry: {err}");
+                        continue;
+                    }
+                };
+                if is_zip(&path) && !path.is_symlink() && path.is_file() {
+                    match backend.importer().needs_live_import(&path) {
+                        Ok(true) => changed.push(path),
+                        Ok(false) => {}
+                        Err(err) => log::warn!("[auto-import] cannot check {}: {err}", path.display()),
+                    }
                 }
             }
         }
@@ -454,6 +509,22 @@ impl Worker {
             if !path.is_file() {
                 continue;
             }
+            if is_zip(&path) {
+                if path.is_symlink() || !accepts_file(&path, &self.folders, &self.zip_folders) {
+                    continue;
+                }
+                match backend.importer().import_betclic_zip(&path) {
+                    Ok(count) => {
+                        hands += count;
+                        files += usize::from(count > 0);
+                    }
+                    Err(err) => {
+                        log::error!("[auto-import] {}: {err}", path.display());
+                        failure = Some(err.to_string());
+                    }
+                }
+                continue;
+            }
             // No equity while the user sits at a table: the file is completed afterwards.
             let equity = !hud::table_mode();
             match backend.importer().import_path(&path, equity) {
@@ -493,11 +564,24 @@ mod tests {
         let ok = WatchedFolder { room: "Winamax".into(), path: path.clone() };
         assert_eq!(validate(vec![ok.clone(), ok.clone()]).unwrap(), vec![ok]);
 
-        assert!(validate(vec![WatchedFolder { room: "Betclic".into(), path: path.clone() }]).is_err());
+        assert!(validate(vec![WatchedFolder { room: "Betclic".into(), path: path.clone() }]).is_ok());
+        assert!(validate(vec![WatchedFolder { room: "Unknown".into(), path: path.clone() }]).is_err());
         let unibet = WatchedFolder { room: "Unibet".into(), path: path.clone() };
         assert_eq!(validate(vec![unibet.clone()]).unwrap(), vec![unibet]);
         assert!(validate(vec![WatchedFolder { room: "Winamax".into(), path: "relative/dir".into() }]).is_err());
         assert!(validate(vec![WatchedFolder { room: "Winamax".into(), path: format!("{path}/missing") }]).is_err());
+    }
+
+    #[test]
+    fn only_betclic_folders_accept_zip_exports() {
+        let folders = [PathBuf::from("history")];
+        let exports = [PathBuf::from("exports")];
+        let accepts = |path: &str| accepts_file(Path::new(path), &folders, &exports);
+        assert!(accepts("exports/hands.ZIP"));
+        assert!(!accepts("exports/hands.txt"));
+        assert!(!accepts("exports/hands.zip.part"));
+        assert!(!accepts("history/hands.zip"));
+        assert!(accepts("history/nested/hands.txt"));
     }
 
     #[test]
@@ -529,6 +613,13 @@ mod tests {
         while let Ok(path) = rx.recv_timeout(Duration::from_millis(500)) {
             assert_eq!(path.file_name(), history.file_name());
         }
+
+        let partial = dir.path().join("export.zip.part");
+        let archive = dir.path().join("export.ZIP");
+        fs::write(&partial, "partial download").unwrap();
+        fs::rename(partial, &archive).unwrap();
+        let event = rx.recv_timeout(Duration::from_secs(5)).expect("an event for the completed ZIP");
+        assert_eq!(event.file_name(), archive.file_name());
     }
 
     #[test]

@@ -5,3 +5,9 @@ This is an independent Debian port of [SpinTracker for Windows](https://github.c
 **Linux compatibility:** The amd64 (x86-64) package was tried on **Debian 13**. It was built on Ubuntu 24.04 and is expected to work on **Ubuntu 24.04 LTS** and other recent Debian- or Ubuntu-based distributions that provide **glibc 2.39 or newer**, **GTK 3** and **WebKitGTK 4.1**. Those other distributions have not been tested.
 
 The app runs natively without Wine. It supports hand history imports, statistics and post-session replay. Thanks to Florent and all upstream contributors. The fork retains the [MIT license](LICENSE).
+
+## Automatic Betclic imports in the source build
+
+In Settings, enable automatic import and choose a dedicated folder under Betclic for the active database. Export hand histories from the Betclic client and save each ZIP directly in that folder. SpinTracker checks it at startup and while running. It reads Betclic histories inside the archives without extracting them to disk. Unchanged archives are skipped and the original files stay in place.
+
+The limit is 256 MiB per archive, 256 MiB of expanded text and XML combined, and 4,096 entries.

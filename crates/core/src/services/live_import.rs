@@ -106,6 +106,20 @@ impl Importer {
         Ok(import_files::get(&conn, &path.to_string_lossy())?.map_or(true, |s| (s.size, s.mtime) != (size, mtime)))
     }
 
+    /// Record the archive itself only after a successful import of a stable export.
+    pub fn import_betclic_zip(&self, path: &Path) -> Result<usize> {
+        let (size, mtime) = file_state(path)?;
+        if !self.needs_live_import(path)? {
+            return Ok(0);
+        }
+        let imported = self.import_betclic_entries(path)?;
+        if file_state(path)? == (size, mtime) {
+            let conn = self.db.conn()?;
+            import_files::upsert(&conn, &path.to_string_lossy(), ImportFileState { size, mtime, hands_done: 0 })?;
+        }
+        Ok(imported)
+    }
+
     /// Handles a file the watcher reported: a summary finishes its tournament, anything else is a
     /// hand history that may have grown. `None` when a summary has no hand history (yet).
     pub fn import_path(&self, path: &Path, equity: bool) -> Result<Option<LiveImport>> {

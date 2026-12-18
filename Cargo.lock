@@ -3918,6 +3918,7 @@ dependencies = [
  "tempfile",
  "thiserror 1.0.69",
  "uuid",
+ "zip 2.6.1",
 ]
 
 [[package]]

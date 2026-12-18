@@ -6,7 +6,7 @@ import { ipcService, type AutoImportFolder } from '@/services/ipcService'
 import { useAutoImportStore } from '@/stores/autoImportStore'
 import { useNotificationStore } from '@/stores/notificationStore'
 
-const WATCHABLE_ROOMS = ['Winamax', 'Unibet'] as const
+const WATCHABLE_ROOMS = ['Winamax', 'Unibet', 'Betclic'] as const
 
 export default function AutoImportCard() {
   const { t } = useTranslation()
@@ -84,7 +84,7 @@ export default function AutoImportCard() {
 
         <div className="flex gap-3 rounded-lg bg-dark-300 p-3 text-sm text-gray-400">
           <Info className="w-4 h-4 mt-0.5 shrink-0" />
-          <p>{t('auto_import.manual_rooms')}</p>
+          <p>{t('auto_import.betclic_hint')}</p>
         </div>
 
         {status.state === 'error' && status.message && <p className="text-sm text-red-400">{status.message}</p>}

@@ -282,3 +282,31 @@ fn hands_imported_without_equity_stay_listed_until_completed() {
     importer.reimport_path(&history).unwrap();
     assert!(importer.files_missing_equity().unwrap().is_empty());
 }
+
+#[test]
+fn betclic_zip_retries_partial_copies_and_skips_unchanged_exports() {
+    use std::io::Write;
+    let (dir, db, importer) = importer();
+    let path = dir.path().join("export.ZIP");
+    std::fs::write(&path, b"PK").unwrap();
+    assert!(importer.import_betclic_zip(&path).is_err());
+    assert!(importer.needs_live_import(&path).unwrap());
+
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+    let options = zip::write::SimpleFileOptions::default();
+    zip.start_file("notes.txt", options).unwrap();
+    zip.write_all(b"ignored").unwrap();
+    zip.start_file("nested/export.TXT", options).unwrap();
+    let fixture = fixture_dir().with_file_name("Betclic").join("21793509_ExportHH_2026-1-3.txt");
+    zip.write_all(&std::fs::read(fixture).unwrap()).unwrap();
+    drop(zip.finish().unwrap());
+
+    let count = importer.import_betclic_zip(&path).unwrap();
+    assert!(count > 0);
+    assert_eq!(importer.import_betclic_zip(&path).unwrap(), 0);
+    let copy = dir.path().join("another.zip");
+    std::fs::copy(&path, &copy).unwrap();
+    importer.import_betclic_zip(&copy).unwrap();
+    let rows: usize = db.conn().unwrap().query_row("SELECT COUNT(*) FROM hands", [], |r| r.get(0)).unwrap();
+    assert_eq!(rows, count);
+}
