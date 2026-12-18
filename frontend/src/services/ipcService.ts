@@ -131,7 +131,7 @@ export const ipcService = {
   getPlayers: (options: Json = {}) => backend('POST', '/db/players', options),
   getOpponents: (heroName: string | null, limit = 2000) =>
     backend('GET', `/db/opponents?heroName=${enc(heroName ?? '')}&limit=${enc(String(limit))}`),
-  updatePlayerRegStatus: (playerId: number | string, isReg: boolean) =>
+  updatePlayerRegStatus: (playerId: number | string, isReg: boolean | null) =>
     backend('POST', `/db/players/${playerId}/reg-status`, { isReg }),
   getHandsAgainstPlayer: (opponentName: string, heroName: string | null, limit = 50, page = 1) =>
     backend('POST', `/db/hands-against/${enc(opponentName)}`, { heroName, limit, page }),

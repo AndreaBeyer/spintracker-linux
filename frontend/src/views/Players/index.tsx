@@ -82,13 +82,15 @@ export default function Players() {
     void loadPlayers(next)
   }
 
-  const toggleReg = async (player: Json) => {
+  const updateRegStatus = async (player: Json, isReg: boolean | null) => {
     setUpdatingId(player.id)
     try {
-      const isReg = !player.is_reg
       const result = await ipcService.updatePlayerRegStatus(player.id, isReg)
       if (result.success) {
-        setPlayers((list) => list.map((p) => (p.id === player.id ? { ...p, is_reg: isReg, is_reg_forced: true } : p)))
+        const effectiveStatus = isReg ?? (player.total_hands >= AUTO_REG_MIN_HANDS)
+        setPlayers((list) => list.map((p) => (
+          p.id === player.id ? { ...p, is_reg: effectiveStatus, is_reg_forced: isReg !== null } : p
+        )))
       }
     } catch (error) {
       logError('Failed to update player reg status:', error)
@@ -254,7 +256,7 @@ export default function Players() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center">
                         <button
-                          onClick={() => void toggleReg(player)}
+                          onClick={() => void updateRegStatus(player, !player.is_reg)}
                           disabled={updatingId === player.id}
                           className={clsx(
                             'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all',
@@ -270,7 +272,16 @@ export default function Players() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center">
                         {player.is_reg_forced ? (
-                          <span className="text-xs text-gray-500">{t('players.manual')}</span>
+                          <button
+                            type="button"
+                            onClick={() => void updateRegStatus(player, null)}
+                            disabled={updatingId === player.id}
+                            className="text-xs text-gray-400 underline decoration-dotted underline-offset-4 hover:text-primary-400"
+                            title={t('players.restore_auto')}
+                            aria-label={t('players.restore_auto')}
+                          >
+                            {t('players.manual')}
+                          </button>
                         ) : player.total_hands >= AUTO_REG_MIN_HANDS ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#12332a] text-profit-positive">
                             <Crown className="w-3 h-3" />{t('common.auto')}
@@ -285,7 +296,7 @@ export default function Players() {
                             <Eye className="w-3 h-3" />{t('players.view_hands')}
                           </button>
                           <button
-                            onClick={() => void toggleReg(player)}
+                            onClick={() => void updateRegStatus(player, !player.is_reg)}
                             disabled={updatingId === player.id}
                             className={clsx('text-xs font-medium transition-colors', player.is_reg ? 'text-primary-500 hover:text-primary-300' : 'text-info hover:text-info')}
                             title={player.is_reg ? t('players.mark_fish') : t('players.mark_reg')}

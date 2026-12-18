@@ -445,6 +445,7 @@
     "auto_detected": "Auto-detected",
     "actions": "Actions",
     "manual": "Manual",
+    "restore_auto": "Restore automatic detection",
     "mark_fish": "Mark as fish",
     "mark_reg": "Mark as reg",
     "is_reg": "Reg",

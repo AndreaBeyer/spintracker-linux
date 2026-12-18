@@ -328,7 +328,11 @@ impl Backend {
                 Response::ok(json!({ "success": true }))
             }
             ("POST", ["db", "players", id, "reg-status"]) => {
-                let is_reg = r.body_field::<bool>("isReg").unwrap_or(false);
+                let is_reg = match r.body.as_ref().and_then(|body| body.get("isReg")) {
+                    Some(Value::Bool(value)) => Some(*value),
+                    Some(Value::Null) => None,
+                    _ => return Ok(Some(Response::failure(400, "Expected a boolean or null for isReg"))),
+                };
                 match id.parse::<i64>() {
                     Ok(id) if player_queries::set_reg_status(&*conn()?, id, is_reg)? => {
                         // The regular/fish scope of the detailed statistics depends on it.

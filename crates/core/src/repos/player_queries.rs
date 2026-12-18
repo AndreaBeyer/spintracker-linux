@@ -5,6 +5,7 @@ use rusqlite::{params, Connection, ToSql};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use super::players::REG_HANDS_THRESHOLD;
 use super::hands_query::hero_resolution_sql;
 use crate::Result;
 
@@ -83,11 +84,13 @@ pub fn opponents_for_hero(conn: &Connection, hero_name: &str, limit: Option<i64>
     Ok(rows)
 }
 
-/// Forces a player's regular status. False when the player does not exist.
-pub fn set_reg_status(conn: &Connection, player_id: i64, is_reg: bool) -> Result<bool> {
+/// Sets a manual status or restores automatic detection with None. False when the player does not exist.
+pub fn set_reg_status(conn: &Connection, player_id: i64, is_reg: Option<bool>) -> Result<bool> {
     let changed = conn.execute(
-        "UPDATE players SET is_reg = ?1, is_reg_forced = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?2",
-        params![i64::from(is_reg), player_id],
+        "UPDATE players SET is_reg = COALESCE(?1, total_hands >= ?2),
+                            is_reg_forced = ?1 IS NOT NULL, updated_at = CURRENT_TIMESTAMP
+         WHERE id = ?3",
+        params![is_reg, REG_HANDS_THRESHOLD, player_id],
     )?;
     Ok(changed > 0)
 }
@@ -169,11 +172,27 @@ mod tests {
     }
 
     #[test]
+    fn restoring_auto_detection_replaces_both_manual_statuses() {
+        let (_dir, db) = fixture();
+        let conn = db.conn().unwrap();
+        let threshold = REG_HANDS_THRESHOLD;
+        for (hands, expected) in [(threshold - 1, false), (threshold, true)] {
+            conn.execute("UPDATE players SET total_hands = ?1 WHERE id = 1", [hands]).unwrap();
+            assert!(set_reg_status(&conn, 1, Some(!expected)).unwrap());
+            assert!(set_reg_status(&conn, 1, None).unwrap());
+            let players = players_overview(&conn, &PlayersQuery::default()).unwrap();
+            let player = players.iter().find(|p| p["id"] == 1).unwrap();
+            assert_eq!(player["is_reg"], expected);
+            assert_eq!(player["is_reg_forced"], false);
+        }
+    }
+
+    #[test]
     fn forcing_regular_status_and_missing_players() {
         let (_dir, db) = fixture();
         let conn = db.conn().unwrap();
-        assert!(set_reg_status(&conn, 1, true).unwrap());
-        assert!(!set_reg_status(&conn, 999, true).unwrap());
+        assert!(set_reg_status(&conn, 1, Some(true)).unwrap());
+        assert!(!set_reg_status(&conn, 999, Some(true)).unwrap());
         let first = &players_overview(&conn, &PlayersQuery { is_reg_filter: Some("reg".into()), ..Default::default() }).unwrap()[0];
         assert_eq!((first["is_reg"].as_bool(), first["is_reg_forced"].as_bool()), (Some(true), Some(true)));
     }

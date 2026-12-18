@@ -445,6 +445,7 @@
     "auto_detected": "Auto-détecté",
     "actions": "Actions",
     "manual": "Manuel",
+    "restore_auto": "Réactiver la détection automatique",
     "mark_fish": "Définir comme poisson",
     "mark_reg": "Définir comme reg",
     "is_reg": "Reg",
