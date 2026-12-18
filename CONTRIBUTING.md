@@ -1,82 +1,16 @@
-# Contributing to SpinTracker
+# Contributing to SpinTracker for Linux
 
-Thanks for your interest in SpinTracker! Every contribution helps: bug reports, parsers for new poker rooms, translations, UI polish, documentation.
+This independent fork focuses on native Linux packaging and post-session analysis. Contributions to Linux compatibility, hand history import, statistics, replay, accessibility, translations, and documentation are welcome. The live HUD remains Windows-only. For Windows-specific changes, see the [original SpinTracker project](https://github.com/florentvdry/spintracker).
 
-By participating you agree to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
+## Report an issue
 
-## Ways to contribute
+Use the [fork’s issue tracker](https://github.com/AndreaBeyer/spintracker-linux/issues). For a bug, include your Linux distribution and version, architecture, SpinTracker version, and whether you used the Debian package or built it yourself. Describe what you expected, what happened, and the steps to reproduce it. Share only relevant, redacted logs. Use the [security policy](SECURITY.md) for vulnerabilities.
 
-- 🐛 **Report a bug** — [open a bug report](https://github.com/florentvdry/spintracker/issues/new?template=bug_report.yml)
-- 💡 **Suggest a feature** — [open a feature request](https://github.com/florentvdry/spintracker/issues/new?template=feature_request.yml)
-- 🎰 **Request a poker room** — [open a room support request](https://github.com/florentvdry/spintracker/issues/new?template=room_support.yml)
-- 🌍 **Translate** — add a locale in `frontend/src/locales/`
-- 🔧 **Fix or build something** — pick an issue labeled `good first issue` or `help wanted`
+## Build and contribute
 
-Not sure where to start? Ask in [Discussions](https://github.com/florentvdry/spintracker/discussions).
+1. Fork [SpinTracker for Linux](https://github.com/AndreaBeyer/spintracker-linux) and create a branch from `main`.
+2. Follow the [Linux build instructions](LINUX.md) for the toolchain, dependencies, and native Debian build. Start with Debian 13 on amd64 if you want to match the tested setup.
+3. Keep the change focused. For import or parser changes, use synthetic or fully anonymized fixtures and include a regression test where practical.
+4. Open a pull request against this fork’s `main` branch. Explain what changed and how you verified it, including your distribution if the change is Linux-specific.
 
-## Development setup
-
-Prerequisites: Node.js 18+, Rust (stable, MSVC toolchain), Windows.
-
-```bash
-git clone https://github.com/<your-username>/spintracker.git
-cd spintracker
-npm run setup
-npm run dev
-```
-
-Run the checks before opening a PR:
-
-```bash
-cargo test -p spintracker-core
-npm run frontend:build && cargo check -p spintracker
-```
-
-## Workflow
-
-1. Fork the repository and create a branch from `main`: `feat/<slug>`, `fix/<slug>`, `docs/<slug>`… (kebab-case, English).
-2. Keep your change small and focused — one concern per pull request.
-3. Add or update tests (every bug fix and parser fix needs one).
-4. Write the commit subject for the user: release notes are generated from commit subjects.
-5. Open a pull request and fill in the template.
-
-### Commit messages
-
-[Conventional Commits](https://www.conventionalcommits.org/), in English, imperative, lowercase, no trailing period:
-
-```
-feat(session): add session filter to history
-fix(parser): correct Unibet range analysis
-```
-
-Types: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `style`, `build`, `ci`, `chore`.
-Do **not** start a commit message with `V<number>.<number>.<number>` — that triggers a release.
-
-## Project rules
-
-The full conventions live in [AGENTS.md](AGENTS.md) and apply to humans and AI agents alike. Highlights:
-
-- **Everything in the repo is in English** (code, comments, docs, commits). UI strings go through `frontend/src/locales/`, English being the reference locale.
-- Backend layering: `api.rs` → `services/` → `engines/`, `stats/`, `repos/`. No business logic in `api.rs`.
-- Database changes go through a new SQL file in `crates/core/src/db/sql/` registered in `db/migrations.rs` — never edit a published one.
-- React function components with TypeScript (strict); backend calls only through `src/services/`.
-
-## Adding or fixing a parser
-
-Each poker room has its own parser in `crates/core/src/parsers/` (`winamax.rs`, `betclic.rs`, `unibet.rs`).
-
-1. Get a few hand history samples from the room and **anonymize them completely** (player names, IDs, emails, file paths).
-2. Place them in `crates/core/tests/fixtures/exemple-data/`.
-3. Implement the parser, keeping room-specific behavior inside it.
-4. Add tests in `crates/core/tests/` (see `parser_samples.rs` and `importer_samples.rs`).
-5. Make sure re-importing the same file creates no duplicates.
-
-> This repository is public: **never commit real player data**.
-
-## Security
-
-Do not open public issues for vulnerabilities. See [SECURITY.md](SECURITY.md).
-
-## License
-
-By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE).
+Never commit real hand histories, player identifiers, account data, or your local SQLite database. Follow the [Code of Conduct](CODE_OF_CONDUCT.md). Contributions are covered by the [MIT License](LICENSE).
