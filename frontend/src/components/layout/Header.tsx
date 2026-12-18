@@ -9,7 +9,7 @@ import HudSwitch from './HudSwitch'
 import TopNav from './TopNav'
 import { ipcService, type ImportProgress, type Json } from '@/services/ipcService'
 import { useAppStore } from '@/stores/appStore'
-import { useFilterStore, type DateRange } from '@/stores/filterStore'
+import { customDateOnly, useFilterStore, type DateRange } from '@/stores/filterStore'
 import { useNotificationStore } from '@/stores/notificationStore'
 import { useProgressStore } from '@/stores/progressStore'
 import { useUpdateStore } from '@/stores/updateStore'
@@ -45,8 +45,8 @@ export default function Header() {
   const [heroOpen, setHeroOpen] = useState(false)
   const [dateMenu, setDateMenu] = useState<'session' | 'custom' | null>(null)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
-  const [customFrom, setCustomFrom] = useState(filters.customDateFrom ?? '')
-  const [customTo, setCustomTo] = useState(filters.customDateTo ?? '')
+  const [customFrom, setCustomFrom] = useState(customDateOnly(filters.customDateFrom))
+  const [customTo, setCustomTo] = useState(customDateOnly(filters.customDateTo))
 
   const unreadCount = notifications.history.filter((n) => !n.read).length
 
@@ -66,8 +66,8 @@ export default function Header() {
   }, [app.isInitialized, app.lastUpdate, loadPlayers])
 
   useEffect(() => {
-    setCustomFrom(filters.customDateFrom ?? '')
-    setCustomTo(filters.customDateTo ?? '')
+    setCustomFrom(customDateOnly(filters.customDateFrom))
+    setCustomTo(customDateOnly(filters.customDateTo))
   }, [filters.customDateFrom, filters.customDateTo])
 
   const needle = searchTerm.toLowerCase()
@@ -83,8 +83,8 @@ export default function Header() {
   ]
 
   const customLabel = (() => {
-    const fmt = (v: string) => (v ? v.replace('T', ' ') : '...')
-    return filters.dateRange === 'custom' ? `${fmt(customFrom)} - ${fmt(customTo)}` : t('common.custom')
+    const fmt = (value: string | null) => value ? customDateOnly(value).split('-').reverse().join('/') : '...'
+    return filters.dateRange === 'custom' ? `${fmt(filters.customDateFrom)} - ${fmt(filters.customDateTo)}` : t('common.custom')
   })()
 
   const sessionLabel = (() => {
@@ -396,11 +396,11 @@ export default function Header() {
                 <div className={clsx(menuPanel, 'left-0 w-72 p-3 space-y-2')}>
                   <div>
                     <label className="text-xs text-gray-400 block mb-1">{t('common.from')}</label>
-                    <input type="datetime-local" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} className="w-full bg-dark-400 border border-dark-200 rounded px-2 py-1 text-xs text-gray-200" />
+                    <input type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} className="w-full bg-dark-400 border border-dark-200 rounded px-2 py-1 text-xs text-gray-200" />
                   </div>
                   <div>
                     <label className="text-xs text-gray-400 block mb-1">{t('common.to')}</label>
-                    <input type="datetime-local" value={customTo} onChange={(e) => setCustomTo(e.target.value)} className="w-full bg-dark-400 border border-dark-200 rounded px-2 py-1 text-xs text-gray-200" />
+                    <input type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)} className="w-full bg-dark-400 border border-dark-200 rounded px-2 py-1 text-xs text-gray-200" />
                   </div>
                   <button
                     className="btn-primary w-full"

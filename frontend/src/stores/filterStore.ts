@@ -48,10 +48,14 @@ function startOfDay(date: Date): Date {
   return d
 }
 
-function toDateTime(value: string | null): string | null {
+// Older saved filters may still contain a local time.
+export function customDateOnly(value: string | null): string {
+  return value?.split('T')[0] ?? ''
+}
+
+function customBound(value: string | null, edge: 'start' | 'end'): string | null {
   if (!value) return null
-  // "2026-05-25" or "2026-05-25T14:30", read as local time.
-  const local = new Date(value.includes('T') ? value : `${value}T00:00`)
+  const local = new Date(`${customDateOnly(value)}T${edge === 'start' ? '00:00:00' : '23:59:59'}`)
   return Number.isNaN(local.getTime()) ? null : formatDateTime(local)
 }
 
@@ -84,7 +88,7 @@ export function getDateRangeParams(
     case 'month':
       return { dateFrom: formatDateTime(new Date(now.getFullYear(), now.getMonth(), 1)), dateTo: null }
     case 'custom':
-      return { dateFrom: toDateTime(customDateFrom), dateTo: toDateTime(customDateTo) }
+      return { dateFrom: customBound(customDateFrom, 'start'), dateTo: customBound(customDateTo, 'end') }
     case 'session':
       return selectedSession
         ? { dateFrom: selectedSession.session_date, dateTo: selectedSession.session_end }
