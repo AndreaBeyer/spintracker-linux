@@ -8,7 +8,7 @@ import { hasSampleHands, hudTone, hudTooltip, hudValue } from '../hudModel'
 export type OpenHands = (label: string, value: Json, context: string) => void
 
 /** A stat value that opens its hands when clicked (if it has any). */
-function StatValue({
+export function StatValue({
   label, value, context, className, onOpen,
 }: { label: string; value: Json; context: string; className?: string; onOpen: OpenHands }) {
   const toneSettings = useStatToneSettings()
@@ -54,17 +54,6 @@ export function HudMiniTable({ title, headers, rows, colorful, onOpen }: HudMini
           </div>
         ))}
       </div>
-    </div>
-  )
-}
-
-export function HudStatLine({ row, onOpen }: { row: Json; onOpen: OpenHands }) {
-  return (
-    <div className="hud-stat-line">
-      <span title={hudTooltip(row.label)}>{row.label}</span>
-      <StatValue label={row.label} value={row.threeMax} context="3-max" onOpen={onOpen} />
-      <StatValue label={row.label} value={row.huSb} context="HU SB" className="sb" onOpen={onOpen} />
-      <StatValue label={row.label} value={row.huBb} context="HU BB" className="bb" onOpen={onOpen} />
     </div>
   )
 }

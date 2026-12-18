@@ -9,10 +9,10 @@ import { useStatToneStore } from '@/stores/statToneStore'
 import CustomStatsPanel from '../CustomStats/CustomStatsPanel'
 import StatBuilder from '../CustomStats/StatBuilder'
 import type { CustomStat } from '../CustomStats/customStatModel'
-import { HudMatrix, HudMiniTable, HudPostflopBox, HudStatLine, type OpenHands } from './components/HudParts'
+import { HudMatrix, HudMiniTable, HudPostflopBox, StatValue, type OpenHands } from './components/HudParts'
 import {
   buildHudDetail, compactActions, compactNumber, createHudModel, fmt, formatChips, formatHandDate, formatStake,
-  hudMenuItems, parseBlinds, splitCards,
+  generalColumns, hudMenuItems, hudTooltip, parseBlinds, splitCards,
 } from './hudModel'
 import './stats.css'
 import { displayPlayerName } from '@/utils/playerName'
@@ -206,37 +206,37 @@ export default function Stats() {
                   <div className="total-row"><span>Hands [HU]</span><strong>{compactNumber(model.hudHands.hu)}</strong></div>
                 </div>
 
-                <HudMiniTable title="Aggr [3max]" headers={['Flop', 'Turn', 'River']} rows={model.aggr3MaxRows} onOpen={openHands} />
-                <HudMiniTable title="Bet River [3max]" headers={['%', 'W$SD']} rows={model.betRiver3MaxRows} onOpen={openHands} />
-                <HudMiniTable title="Vs Bet River [3max]" headers={['Call', 'Fold']} rows={model.vsBetRiver3MaxRows} onOpen={openHands} />
-                <HudMiniTable title="Aggr [HU]" headers={['Flop', 'Turn', 'River']} rows={model.aggrHuRows} colorful onOpen={openHands} />
-                <HudMiniTable title="Bet River [HU]" headers={['%', 'W$SD']} rows={model.betRiverHuRows} colorful onOpen={openHands} />
-                <HudMiniTable title="Vs Bet River [HU]" headers={['Call', 'Fold']} rows={model.vsBetRiverHuRows} colorful onOpen={openHands} />
+                <h3 className="text-sm font-bold">{t('stats.allPositions')}</h3>
+                <HudMiniTable title={t('stats.aggression')} headers={['Flop', 'Turn', 'River']} rows={model.aggr3MaxRows} onOpen={openHands} />
+                <HudMiniTable title={t('stats.riverBet')} headers={['%', 'W$SD']} rows={model.betRiver3MaxRows} onOpen={openHands} />
+                <HudMiniTable title={t('stats.facingRiverBet')} headers={['Call', 'Fold']} rows={model.vsBetRiver3MaxRows} onOpen={openHands} />
+                <HudMiniTable title={`${t('stats.riverBet')} [${t('stats.headsUp')}]`} headers={['%', 'W$SD']} rows={model.betRiverHuRows} colorful onOpen={openHands} />
+                <HudMiniTable title={`${t('stats.facingRiverBet')} [${t('stats.headsUp')}]`} headers={['Call', 'Fold']} rows={model.vsBetRiverHuRows} colorful onOpen={openHands} />
               </div>
 
               <div className="general-right">
-                <div className="hud-columns">
-                  <div />
-                  <div className="hud-group">3 max</div>
-                  <div className="hud-group hu-group">HU</div>
-                  <div />
-                  <div />
-                  <div className="hud-pos sb">SB</div>
-                  <div className="hud-pos bb">BB</div>
+                <p className="mb-3 text-xs text-gray-300">{t('stats.seatLegend')}</p>
+                <div className="overflow-x-auto">
+                  <div className="hud-columns">
+                    <div />
+                    <div className="col-span-4 bg-emerald-500/15 text-emerald-300">{t('stats.threeMax')}</div>
+                    <div className="col-span-2 bg-sky-500/15 text-sky-300">{t('stats.headsUp')}</div>
+                    <div />
+                    {generalColumns.map(({ key, label }) => <div key={key}>{t(`stats.${label}`)}</div>)}
+                  </div>
+                  {[...model.generalPreflopRows, ...model.generalLimpRows].map(row => (
+                    <div className="hud-stat-line" key={row.label}>
+                      <span title={hudTooltip(row.label)}>{row.label}</span>
+                      {generalColumns.map(({ key, label }, index) => (
+                        <StatValue key={key} label={row.label} value={row.values[index]}
+                          context={`${t(key.endsWith('_hu') ? 'stats.headsUp' : 'stats.threeMax')} / ${t(`stats.${label}`)}`}
+                          onOpen={openHands} />
+                      ))}
+                    </div>
+                  ))}
                 </div>
-
-                <div className="hud-stat-list">
-                  {model.generalPreflopRows.map((row: Json) => <HudStatLine key={row.label} row={row} onOpen={openHands} />)}
-                </div>
-                <div className="hud-stat-list separated">
-                  {model.generalLimpRows.map((row: Json) => <HudStatLine key={row.label} row={row} onOpen={openHands} />)}
-                </div>
-                <div className="hud-stat-list separated">
-                  {model.generalPostflopRows.map((row: Json) => <HudStatLine key={row.label} row={row} onOpen={openHands} />)}
-                </div>
-                <div className="hud-stat-list separated">
-                  {model.generalShowdownRows.map((row: Json) => <HudStatLine key={row.label} row={row} onOpen={openHands} />)}
-                </div>
+                <HudMiniTable title={t('stats.allPositions')} headers={['%']}
+                  rows={[...model.generalPostflopRows, ...model.generalShowdownRows]} onOpen={openHands} />
               </div>
             </div>
           ) : (

@@ -23,7 +23,6 @@ const normalizeHudKey = (label: Json = '') => {
 
 const isHudCell = (value: Json) => value && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, 'value')
 const makeCell = (value: Json, sample: Json = null) => (isHudCell(value) ? value : { value, sample })
-const unavailableCell = (reason: Json) => ({ value: null, sample: null, unavailable: true, reason })
 const hudRawValue = (value: Json) => (isHudCell(value) ? value.value : value)
 const hudSample = (value: Json) => (isHudCell(value) ? value.sample : null)
 const hudUnavailableReason = (value: Json) => (isHudCell(value) && value.unavailable ? value.reason : '')
@@ -234,7 +233,14 @@ export const hudValue = (value: Json) => {
   if (raw === null || raw === undefined || raw === '--' || Number.isNaN(Number(raw))) return '--'
   return String(raw)
 }
-const hudRow = (label: Json, threeMax: Json, huSb: Json, huBb: Json) => ({ label, threeMax, huSb, huBb })
+export const generalColumns = [
+  { key: 'three_way', label: 'totalPositions', positions: ['3W BTN', '3W SB', '3W BB'] },
+  { key: 'btn', label: 'buttonSeat', positions: ['3W BTN'] },
+  { key: 'sb_3w', label: 'smallBlindSeat', positions: ['3W SB'] },
+  { key: 'bb_3w', label: 'bigBlindSeat', positions: ['3W BB'] },
+  { key: 'sb_hu', label: 'smallBlindSeat', positions: ['HU SB'] },
+  { key: 'bb_hu', label: 'bigBlindSeat', positions: ['HU BB'] },
+] as const
 const hudMiniRow = (label: Json, values: Json, tone: Json = '') => ({ label, values, tone })
 
 export const compactNumber = (value: Json) => {
@@ -284,7 +290,6 @@ const fromVsMissed = (data: Json, key: Json, fallback: Json = undefined) => firs
 const fromPushFold = (data: Json, positions: Json, key: Json, fallback: Json = undefined) => firstNumber(weightedPushFoldFrom(data, positions, key), fallback)
 
 export function createHudModel(activeStats: Json) {
-const preCell = (name: Json, key: Json) => sampleCell(statByName(activeStats?.preflop, name), key)
 
 const stackDepthOptions = () => activeStats?.stackDepths || []
 
@@ -304,37 +309,38 @@ const hudHands = () => ({
   hu: activeStats?.meta?.hands_hu
 })
 
-const weightedPushFold = (positions: Json, key: Json) => {
-  return weightedPushFoldFrom(activeStats, positions, key)
-}
+const preflopRow = (label: string, stat: string) =>
+  hudMiniRow(label, generalColumns.map(({ key }) => preCellFrom(activeStats, stat, key)))
+
+const shoveRow = (label: string, stat: string) =>
+  hudMiniRow(label, generalColumns.map(({ positions }) => weightedPushFoldFrom(activeStats, positions, stat)))
 
 const generalPreflopRows = () => [
-  hudRow('VPIP', preCell('VPIP', 'three_way'), preCell('VPIP', 'sb_hu'), preCell('VPIP', 'bb_hu')),
-  hudRow('Open Raise', preCell('Raise First In', 'three_way'), namedCell(activeStats?.huSb, 'Raise First In'), namedCell(activeStats?.huBb, 'vs Limp Raise')),
-  hudRow('Open Push', weightedPushFold(['3W BTN', '3W SB', '3W BB'], 'open_shove'), weightedPushFold(['HU SB'], 'open_shove'), weightedPushFold(['HU BB'], 'open_shove')),
-  hudRow('3Bet', preCell('3-Bet', 'three_way'), preCell('3-Bet', 'sb_hu'), preCell('3-Bet', 'bb_hu')),
-  hudRow('Fold vs 3Bet', preCell('Fold to 3-Bet', 'three_way'), preCell('Fold to 3-Bet', 'sb_hu'), preCell('Fold to 3-Bet', 'bb_hu'))
+  preflopRow('VPIP', 'VPIP'),
+  preflopRow('Open Raise', 'Raise First In'),
+  shoveRow('Open Push', 'open_shove'),
+  preflopRow('3Bet', '3-Bet'),
+  preflopRow('Fold vs 3Bet', 'Fold to 3-Bet')
 ]
 
 const generalLimpRows = () => [
-  hudRow('Limp', preCell('Open Limp', 'three_way'), namedCell(activeStats?.huSb, 'Open Limp'), namedCell(activeStats?.huBb, 'vs Limp Check')),
-  hudRow('Limp/F', preCell('Limp-Fold', 'three_way'), namedCell(activeStats?.huSb, 'Limp-Fold vs Raise'), unavailableCell('en BB face a un limp, il n y a pas de decision limp/fold: le joueur check ou raise.')),
-  hudRow('Limp/R', preCell('Limp-Raise', 'three_way'), namedCell(activeStats?.huSb, 'Limp-Raise vs Raise'), namedCell(activeStats?.huBb, 'vs Limp Raise')),
-  hudRow('ISO', weightedPushFold(['3W BTN', '3W SB', '3W BB'], 'iso_shove'), weightedPushFold(['HU SB'], 'iso_shove'), weightedPushFold(['HU BB'], 'iso_shove'))
+  preflopRow('Limp', 'Open Limp'),
+  preflopRow('Limp/F', 'Limp-Fold'),
+  preflopRow('Limp/R', 'Limp-Raise'),
+  shoveRow('ISO', 'iso_shove')
 ]
 
 const generalPostflopRows = () => [
-  hudRow('CBet F', postflopCellFrom(activeStats, 'C-Bet', 'flop'), postflopCellFrom(activeStats, 'C-Bet', 'flop'), postflopCellFrom(activeStats, 'C-Bet', 'flop')),
-  hudRow('CBet T', postflopCellFrom(activeStats, 'C-Bet', 'turn'), postflopCellFrom(activeStats, 'C-Bet', 'turn'), postflopCellFrom(activeStats, 'C-Bet', 'turn')),
-  hudRow('FvCBet F', postflopCellFrom(activeStats, 'Fold to CBet', 'flop'), postflopCellFrom(activeStats, 'Fold to CBet', 'flop'), postflopCellFrom(activeStats, 'Fold to CBet', 'flop')),
-  hudRow('FvCBet T', postflopCellFrom(activeStats, 'Fold to CBet', 'turn'), postflopCellFrom(activeStats, 'Fold to CBet', 'turn'), postflopCellFrom(activeStats, 'Fold to CBet', 'turn'))
+  hudMiniRow('CBet F', [postflopCellFrom(activeStats, 'C-Bet', 'flop')]),
+  hudMiniRow('CBet T', [postflopCellFrom(activeStats, 'C-Bet', 'turn')]),
+  hudMiniRow('FvCBet F', [postflopCellFrom(activeStats, 'Fold to CBet', 'flop')]),
+  hudMiniRow('FvCBet T', [postflopCellFrom(activeStats, 'Fold to CBet', 'turn')]),
 ]
 
 const generalShowdownRows = () => [
-  hudRow('WWSF', objectCellFrom(activeStats, 'showdown', 'wwsf'), objectCellFrom(activeStats, 'showdown', 'wwsf'), objectCellFrom(activeStats, 'showdown', 'wwsf')),
-  hudRow('WTSD', objectCellFrom(activeStats, 'showdown', 'wtsd'), objectCellFrom(activeStats, 'showdown', 'wtsd'), objectCellFrom(activeStats, 'showdown', 'wtsd')),
-  hudRow('W$SD Post', objectCellFrom(activeStats, 'showdown', 'wsd'), objectCellFrom(activeStats, 'showdown', 'wsd'), objectCellFrom(activeStats, 'showdown', 'wsd')),
-  hudRow('W$SD Pre', objectCellFrom(activeStats, 'showdown', 'wsd'), objectCellFrom(activeStats, 'showdown', 'wsd'), objectCellFrom(activeStats, 'showdown', 'wsd'))
+  hudMiniRow('WWSF', [objectCellFrom(activeStats, 'showdown', 'wwsf')]),
+  hudMiniRow('WTSD', [objectCellFrom(activeStats, 'showdown', 'wtsd')]),
+  hudMiniRow('W$SD', [objectCellFrom(activeStats, 'showdown', 'wsd')]),
 ]
 
 const aggr3MaxRows = () => [
@@ -678,7 +684,7 @@ const spotDefinitions = () => {
     aggr3MaxRows: aggr3MaxRows(),
     betRiver3MaxRows: betRiver3MaxRows(),
     vsBetRiver3MaxRows: vsBetRiver3MaxRows(),
-    aggrHuRows: aggrHuRows(),
+
     betRiverHuRows: betRiverHuRows(),
     vsBetRiverHuRows: vsBetRiverHuRows(),
     spotDefinitions: spotDefinitions() as Record<string, Json>,
