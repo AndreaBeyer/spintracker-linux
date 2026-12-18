@@ -1,4 +1,4 @@
-# SpinTracker pour Linux
+# <img src=".github/spintracker-linux.png" width="56" height="56" align="middle" alt=""> SpinTracker pour Linux
 
 Ce dépôt est un fork indépendant de [SpinTracker pour Windows](https://github.com/florentvdry/spintracker), le logiciel libre de Florent et des contributeurs de SpinTracker pour analyser les tournois de poker Spin & Go. L’application d’origine et sa version Windows restent disponibles sur le dépôt original.
 
