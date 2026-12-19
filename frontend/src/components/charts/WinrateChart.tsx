@@ -27,7 +27,6 @@ const LINE_COLORS: Record<LineKey, string> = {
 }
 const CHIP_LINES: LineKey[] = ['chipsWon', 'netExpected', 'wonWithShowdown', 'wonWithoutShowdown']
 const EURO_LINES: LineKey[] = ['euroProfit', 'euroEvProfit']
-const CHART_HEIGHT = 500
 const POSITIONS = ['all', 'HU_SB', 'HU_BB', '3W_BTN', '3W_SB', '3W_BB'] as const
 const STATS_BOX_MIN_WIDTH = 250
 const STATS_BOX_MIN_HEIGHT = 150
@@ -255,7 +254,7 @@ export default function WinrateChart() {
   )
 
   return (
-    <div>
+    <div className="flex flex-1 flex-col">
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
         <div className="flex items-center gap-3">
           <div className="segmented">
@@ -278,18 +277,18 @@ export default function WinrateChart() {
         </div>
       </div>
 
-      <div ref={frameRef} className="relative">
+      <div ref={frameRef} className="relative flex-1 min-h-[500px]">
         {isLoading && (
-          <LoadingOverlay loading>
-            <div style={{ height: CHART_HEIGHT }} />
+          <LoadingOverlay loading className="h-full min-h-[500px]">
+            {null}
           </LoadingOverlay>
         )}
         {!isLoading && data.length === 0 && (
-          <div className="flex flex-col items-center justify-center text-gray-400" style={{ height: CHART_HEIGHT }}>
+          <div className="absolute inset-0 flex items-center justify-center text-gray-400">
             <p className="mb-2">{t('dashboard.no_data_chart')}</p>
           </div>
         )}
-        {hasData && <div ref={containerRef} className="w-full" style={{ height: CHART_HEIGHT }} />}
+        {hasData && <div ref={containerRef} className="absolute inset-0" />}
 
         {hasData && stats && (
           <div

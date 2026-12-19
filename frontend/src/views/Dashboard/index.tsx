@@ -157,11 +157,11 @@ export default function Dashboard() {
               {t('dashboard.chip_evolution')} <span className="font-normal text-gray-500">· {t('dashboard.profit_ev')}</span>
             </h2>
           </div>
-          <div className="mt-3 flex-1">
+          <div className="mt-3 flex flex-1 flex-col">
             {heroName && stats.total_hands > 0 ? (
               <WinrateChart />
             ) : (
-              <div className="flex flex-col items-center justify-center h-[420px] text-gray-500">
+              <div className="flex flex-col items-center justify-center flex-1 min-h-[420px] text-gray-500">
                 <TrendingUp className="w-8 h-8 mb-3 opacity-50" />
                 <p className="font-medium mb-1">{heroName ? t('dashboard.no_data') : t('dashboard.no_hero')}</p>
                 <p className="text-xs">{heroName ? t('dashboard.no_data_chart') : t('dashboard.select_hero_prompt')}</p>

@@ -35,16 +35,17 @@ export function useBrushChart(
       // Restoring clears the active brush tool, so it has to be armed again to zoom a second time.
       chart.dispatchAction({ type: 'takeGlobalCursor', key: 'brush', brushOption: BRUSH_OPTION })
     }
-    const onResize = () => chart.resize()
+    // Recent sessions can change the chart height without a window resize.
+    const observer = new ResizeObserver(() => chart.resize())
 
     chart.on('brushEnd', onBrushEnd as never)
     el.addEventListener('contextmenu', onContextMenu)
-    window.addEventListener('resize', onResize)
+    observer.observe(el)
 
     return () => {
       chart.off('brushEnd', onBrushEnd as never)
       el.removeEventListener('contextmenu', onContextMenu)
-      window.removeEventListener('resize', onResize)
+      observer.disconnect()
       chart.dispose()
       chartRef.current = null
     }
