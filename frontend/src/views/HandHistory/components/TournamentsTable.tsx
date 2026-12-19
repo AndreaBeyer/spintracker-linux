@@ -15,11 +15,12 @@ interface TournamentsTableProps {
   onSelectTournament: (tournament: Json | null) => void
   onSelectHand: (handId: string | number) => void
   onSort: (sortBy: string) => void
-  onReplayTournament: (gameId: string | number) => void
+  onReplayTournament: (gameId: string | number, room: string) => void
   onReplayHand: (handId: string | number) => void
 }
 
 const gameId = (t: Json) => t.gameId ?? t.GameId
+const room = (t: Json): string => t.room ?? t.Room
 const netProfit = (t: Json): number => t.netProfit ?? t.NetProfit ?? 0
 const avgCev = (t: Json): number => t.avgCev ?? t.AvgCev ?? 0
 const handProfit = (h: Json): number => h.hero_profit || h.dyn_hero_profit || 0
@@ -36,7 +37,7 @@ export default function TournamentsTable({
 }: TournamentsTableProps) {
   const { t } = useTranslation()
 
-  const isSelected = (tourn: Json) => !!selectedTournament && gameId(selectedTournament) === gameId(tourn)
+  const isSelected = (tourn: Json) => !!selectedTournament && gameId(selectedTournament) === gameId(tourn) && room(selectedTournament) === room(tourn)
   const handleSort = (field: string) => onSort(sortBy === `${field}_desc` ? `${field}_asc` : `${field}_desc`)
   const sortIcon = (field: string) => (
     <ArrowUpDown className={clsx('w-3 h-3', sortBy?.startsWith(field) ? 'opacity-100 text-primary-400' : 'opacity-0')} />
@@ -64,7 +65,7 @@ export default function TournamentsTable({
             const cev = avgCev(tourn)
             const profit = netProfit(tourn)
             return (
-              <Fragment key={gameId(tourn)}>
+              <Fragment key={`${room(tourn)}:${gameId(tourn)}`}>
                 <tr
                   onClick={() => onSelectTournament(selected ? null : tourn)}
                   className={clsx('cursor-pointer transition-colors hover:bg-dark-300/50', selected && 'bg-primary-500/10')}
@@ -84,7 +85,7 @@ export default function TournamentsTable({
                   </td>
                   <td className="px-2">
                     <button
-                      onClick={(e) => { e.stopPropagation(); onReplayTournament(gameId(tourn)) }}
+                      onClick={(e) => { e.stopPropagation(); onReplayTournament(gameId(tourn), room(tourn)) }}
                       className="p-1.5 rounded hover:bg-primary-500/20 text-gray-500 hover:text-primary-400 transition-all"
                       title="Replay Tournament"
                     >

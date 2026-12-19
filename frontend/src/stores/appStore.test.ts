@@ -33,6 +33,17 @@ describe('appStore refresh', () => {
     getSessionHistory.mockResolvedValue({ success: true, data: [] })
   })
 
+  it('clears combined results when the last hero is deselected during a refresh', async () => {
+    const stale = deferred<{ success: boolean; data: { total_hands: number } }>()
+    getDashboardStats.mockReturnValueOnce(stale.promise)
+    const older = useAppStore.getState().refreshAll()
+    useFilterStore.setState({ heroName: null })
+    await useAppStore.getState().refreshAll()
+    stale.resolve({ success: true, data: { total_hands: 5 } })
+    await older
+    expect(useAppStore.getState()).toMatchObject({ dashboardStats: null, sessions: [], isLoading: false })
+  })
+
   it('keeps loading until the latest of two overlapping refreshes completes', async () => {
     const first = deferred<{ success: boolean; data: unknown[] }>()
     getSessionHistory.mockReturnValueOnce(first.promise)

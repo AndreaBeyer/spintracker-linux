@@ -369,7 +369,7 @@ fn heatmap_and_players_match_the_former_backend() {
     let conn = database().conn().unwrap();
     assert_same("heatmap.json", heatmap::range_heatmap(&conn, &Default::default()).unwrap());
     assert_same("players.json", Value::Array(player_queries::players_overview(&conn, &PlayersQuery { limit: Some(5), ..Default::default() }).unwrap()));
-    let filtered = PlayersQuery { min_hands: Some(50), is_reg_filter: Some("fish".into()), limit: Some(4) };
+    let filtered = PlayersQuery { min_hands: Some(50), is_reg_filter: Some("fish".into()), limit: Some(4), ..Default::default() };
     assert_same("players_filtered.json", Value::Array(player_queries::players_overview(&conn, &filtered).unwrap()));
     assert_same("opponents.json", Value::Array(player_queries::opponents_for_hero(&conn, "jmenfouu", Some(5)).unwrap()));
 }

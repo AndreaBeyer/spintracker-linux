@@ -11,10 +11,17 @@ use serde_json::{json, Map, Value};
 
 use crate::Result;
 
-/// Players resolved from a name: the player itself or every player linked to the alias.
+/// A multi-selection is a JSON array prefixed with the ASCII unit separator (see heroNames.ts).
+/// The selection stays a single bound parameter, including names with quotes or commas.
+/// UNION prevents duplicate names from multiplying rows. Existing players and aliases stay intact.
 pub(crate) fn hero_resolution_sql(param: &str) -> String {
     format!(
-        "(SELECT name FROM players WHERE name = {param} UNION SELECT p.name FROM players p JOIN aliases a ON p.alias_id = a.id WHERE a.name = {param})"
+        "(SELECT name FROM players WHERE name = {param}
+          UNION SELECT p.name FROM players p JOIN aliases a ON p.alias_id = a.id WHERE a.name = {param}
+          UNION SELECT value FROM json_each(
+              CASE WHEN substr({param}, 1, 2) = char(31) || '[' AND json_valid(substr({param}, 2))
+                   THEN substr({param}, 2) ELSE '[]' END
+          ) WHERE type = 'text')"
     )
 }
 

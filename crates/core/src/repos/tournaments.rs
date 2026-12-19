@@ -73,7 +73,7 @@ pub fn get_tournaments(conn: &Connection, q: &HandsQuery) -> Result<TournamentsR
          FROM {}
          {}
          WHERE {}
-         GROUP BY +h.game_id",
+         GROUP BY +h.game_id, h.room",
         // The covering index cannot seek a date range: it only serves scans of the whole history.
         if q.date_from.as_deref().is_none_or(str::is_empty) && q.date_to.as_deref().is_none_or(str::is_empty) {
             "hands h INDEXED BY idx_hands_cover"

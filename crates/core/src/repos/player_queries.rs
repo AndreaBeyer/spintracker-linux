@@ -15,6 +15,7 @@ use crate::Result;
 pub struct PlayersQuery {
     pub limit: Option<i64>,
     pub min_hands: Option<i64>,
+    pub search: Option<String>,
     /// "reg" for regulars, anything else for the others.
     pub is_reg_filter: Option<String>,
 }
@@ -35,6 +36,11 @@ fn player_json(r: &rusqlite::Row) -> rusqlite::Result<Value> {
 pub fn players_overview(conn: &Connection, q: &PlayersQuery) -> Result<Vec<Value>> {
     let mut clauses = Vec::new();
     let mut binds: Vec<(&str, SqlValue)> = Vec::new();
+    // Search before applying the picker limit so a less active account can still be selected.
+    if let Some(search) = q.search.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        clauses.push("instr(lower(name), lower(@search)) > 0");
+        binds.push(("@search", SqlValue::Text(search.into())));
+    }
     if let Some(min) = q.min_hands {
         clauses.push("total_hands >= @minHands");
         binds.push(("@minHands", min.into()));

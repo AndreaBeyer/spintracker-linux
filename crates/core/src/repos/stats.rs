@@ -12,24 +12,8 @@ use rusqlite::{Connection, ToSql};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use super::hands_query::hero_join;
 use crate::Result;
-
-/// Players resolved from a name: the player itself, or every player linked to the alias of that name.
-fn hero_resolution_sql(param: &str) -> String {
-    format!(
-        "(SELECT name FROM players WHERE name = {param} UNION SELECT p.name FROM players p JOIN aliases a ON p.alias_id = a.id WHERE a.name = {param})"
-    )
-}
-
-/// Join selecting the hero's row of each hand; without a hero, the first player with known cards.
-/// A plain `JOIN` (not `CROSS JOIN`) lets SQLite start from the hero's rows for a wide period and
-/// from the date index for a narrow one. Do not run `ANALYZE`: its statistics flip the narrow case.
-fn hero_join(hero: Option<&str>) -> String {
-    match hero {
-        Some(_) => format!("JOIN player_hands ph ON h.id = ph.hand_id AND ph.player_name IN {}", hero_resolution_sql("@heroName")),
-        None => "JOIN player_hands ph ON h.id = ph.hand_id AND ph.player_name = (SELECT player_name FROM player_hands ph2 WHERE ph2.hand_id = h.id AND ph2.cards IS NOT NULL AND ph2.cards != '' LIMIT 1)".to_string(),
-    }
-}
 
 /// The hero: the name given, or the player with the most hands whose cards are known.
 pub fn resolve_hero(conn: &Connection, hero_name: Option<&str>) -> Result<Option<String>> {
@@ -159,7 +143,7 @@ pub(crate) struct TournamentFigures {
 }
 
 /// The rooms do not share their prize pool the same way, so the room is part of a result.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Room {
     Winamax,
     Unibet,
@@ -441,15 +425,15 @@ fn session_of(hands: &[&SessionHand]) -> Session {
     let start = hands.iter().map(|h| h.time).min().expect("a session has hands");
     let end = hands.iter().map(|h| h.time).max().expect("a session has hands");
 
-    // Games in order of first appearance.
-    let mut order: Vec<&str> = Vec::new();
-    let mut by_game: HashMap<&str, Vec<&SessionHand>> = HashMap::new();
+    // Two rooms can issue the same tournament number.
+    let mut order = Vec::new();
+    let mut by_game: HashMap<(Room, &str), Vec<&SessionHand>> = HashMap::new();
     for h in hands {
-        by_game.entry(h.game_id.as_str()).or_insert_with(|| {
-            order.push(h.game_id.as_str());
+        let key = (h.figures.room, h.game_id.as_str());
+        by_game.entry(key).or_insert_with(|| {
+            order.push(key);
             Vec::new()
-        });
-        by_game.get_mut(h.game_id.as_str()).expect("just inserted").push(h);
+        }).push(h);
     }
 
     let profit = order
@@ -507,7 +491,7 @@ struct PositionTotals {
     hands: i64,
     won: i64,
     ev: f64,
-    tournaments: std::collections::HashSet<String>,
+    tournaments: std::collections::HashSet<(Room, String)>,
 }
 
 pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
@@ -545,10 +529,10 @@ pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
     let mut rows = stmt.query(&scope.params()[..])?;
 
     // One entry per tournament: its figures decide the euro result and whether it was cashed.
-    let mut games: HashMap<Option<String>, TournamentFigures> = HashMap::new();
+    let mut games: HashMap<(Room, Option<String>), TournamentFigures> = HashMap::new();
     let mut by_position: BTreeMap<(Option<String>, i32), PositionTotals> = BTreeMap::new();
     let mut blind_ev: BTreeMap<(String, String), f64> = BTreeMap::new();
-    let mut chip_ev_by_game: HashMap<Option<String>, f64> = HashMap::new();
+    let mut chip_ev_by_game: HashMap<(Room, Option<String>), f64> = HashMap::new();
     let mut session_hands = Vec::new();
     while let Some(r) = rows.next()? {
         let date: Option<String> = r.get(0)?;
@@ -565,8 +549,10 @@ pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
         let situation: Option<String> = r.get(11)?;
 
         let lowest_player_count = player_count.unwrap_or(3);
-        let tournament = games.entry(game_id.clone()).or_insert_with(|| TournamentFigures {
-            room: Room::from_name(room.as_deref().unwrap_or_default()),
+        let room_kind = Room::from_name(room.as_deref().unwrap_or_default());
+        let game_key = (room_kind, game_id.clone());
+        let tournament = games.entry(game_key.clone()).or_insert_with(|| TournamentFigures {
+            room: room_kind,
             buy_in,
             prize_pool,
             multiplier,
@@ -585,9 +571,9 @@ pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
         if let Some(ev) = net_won_adjusted {
             totals.ev += ev;
         }
-        *chip_ev_by_game.entry(game_id.clone()).or_default() += net_won_adjusted.unwrap_or(0.0);
+        *chip_ev_by_game.entry(game_key).or_default() += net_won_adjusted.unwrap_or(0.0);
         if let Some(id) = &game_id {
-            totals.tournaments.insert(id.clone());
+            totals.tournaments.insert((room_kind, id.clone()));
         }
 
         if let (Some(situation), Some(position)) = (situation, hero_position) {
@@ -602,7 +588,7 @@ pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
                 game_id: game_id.unwrap_or_default(),
                 hand_profit,
                 figures: TournamentFigures {
-                    room: Room::from_name(&room),
+                    room: room_kind,
                     buy_in,
                     prize_pool,
                     multiplier,
@@ -741,6 +727,12 @@ struct ChartHand {
     hand_ev: f64,
 }
 
+impl ChartHand {
+    fn game_key(&self) -> Option<(Room, &str)> {
+        self.game_id.as_deref().filter(|id| !id.is_empty()).map(|id| (self.figures.room, id))
+    }
+}
+
 pub fn winrate_chart(conn: &Connection, q: &ChartQuery) -> Result<Vec<Value>> {
     let hero = resolve_hero(conn, q.hero_name.as_deref())?;
 
@@ -805,26 +797,26 @@ pub fn winrate_chart(conn: &Connection, q: &ChartQuery) -> Result<Vec<Value>> {
         .collect::<std::result::Result<_, _>>()?;
 
     // A tournament's euro result is booked on its last hand.
-    let mut last_hand_of: HashMap<&str, usize> = HashMap::new();
-    let mut games: Vec<&str> = Vec::new();
+    let mut last_hand_of: HashMap<(Room, &str), usize> = HashMap::new();
+    let mut games: Vec<(Room, &str)> = Vec::new();
     for (i, h) in hands.iter().enumerate() {
-        if let Some(id) = h.game_id.as_deref().filter(|id| !id.is_empty()) {
+        if let Some(id) = h.game_key() {
             if last_hand_of.insert(id, i).is_none() {
                 games.push(id);
             }
         }
     }
     // Grouped in one pass: filtering every hand for each tournament is quadratic on a long history.
-    let mut hands_by_game: HashMap<&str, Vec<&ChartHand>> = HashMap::new();
+    let mut hands_by_game: HashMap<(Room, &str), Vec<&ChartHand>> = HashMap::new();
     for h in &hands {
-        if let Some(id) = h.game_id.as_deref().filter(|id| !id.is_empty()) {
+        if let Some(id) = h.game_key() {
             hands_by_game.entry(id).or_default().push(h);
         }
     }
-    let euro_of_game: HashMap<&str, (f64, f64)> = games
+    let euro_of_game: HashMap<(Room, &str), (f64, f64)> = games
         .iter()
         .map(|&game| {
-            let hands_of_game = &hands_by_game[game];
+            let hands_of_game = &hands_by_game[&game];
             let figures = TournamentFigures {
                 multiplier: hands_of_game.iter().map(|h| h.figures.multiplier).max().unwrap_or(0),
                 position: hands_of_game.iter().map(|h| h.figures.position).max().unwrap_or(0),
@@ -840,17 +832,17 @@ pub fn winrate_chart(conn: &Connection, q: &ChartQuery) -> Result<Vec<Value>> {
     let mut cumulative_euro = 0.0;
     let mut cumulative_euro_ev = 0.0;
     // Rank of each tournament in play order, so the chart can plot results per tournament.
-    let tournament_number: HashMap<&str, usize> = games.iter().enumerate().map(|(i, &game)| (game, i + 1)).collect();
+    let tournament_number: HashMap<(Room, &str), usize> = games.iter().enumerate().map(|(i, &game)| (game, i + 1)).collect();
     // A hand without a tournament id stays with the tournament of the hand before it.
     let mut current_tournament = 0;
     Ok(hands
         .iter()
         .enumerate()
         .map(|(i, h)| {
-            if let Some(id) = h.game_id.as_deref().filter(|id| !id.is_empty()) {
-                current_tournament = tournament_number[id];
-                if last_hand_of.get(id) == Some(&i) {
-                    let (profit, ev_profit) = euro_of_game[id];
+            if let Some(id) = h.game_key() {
+                current_tournament = tournament_number[&id];
+                if last_hand_of.get(&id) == Some(&i) {
+                    let (profit, ev_profit) = euro_of_game[&id];
                     cumulative_euro += profit;
                     cumulative_euro_ev += ev_profit;
                 }
@@ -894,7 +886,7 @@ pub fn multiplier_stats(conn: &Connection, q: &StatsQuery) -> Result<Vec<Multipl
              SELECT h.game_id, MAX(h.multiplier) as multiplier,
                     (MAX(h.position) = 1 OR (MAX(h.position) = 0 AND SUM(ph.net_profit) > 0)) as is_won
              FROM {} {} {}
-             GROUP BY +h.game_id
+             GROUP BY +h.game_id, h.room
          )
          GROUP BY multiplier
          ORDER BY multiplier ASC",

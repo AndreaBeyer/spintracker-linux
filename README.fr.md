@@ -43,6 +43,8 @@ Dans **Import automatique**, activez **Importer les mains automatiquement**, pui
 
 ## Analyser ses résultats
 
+Dans le menu **Héro**, cochez vos pseudos sur les différentes salles pour cumuler leurs résultats. Cliquez à nouveau sur un pseudo pour le retirer. SpinTracker mémorise la sélection sur votre ordinateur sans modifier vos alias ni vos historiques. Sélectionnez uniquement vos propres comptes.
+
 Le tableau de bord affiche le nombre moyen de spins, le gain net moyen et le gain théorique moyen (EV) par jour joué et par heure de session, selon les filtres sélectionnés. Le temps passé à jouer sur plusieurs tables en parallèle ne compte qu’une fois. Une pause de plus de deux heures sépare deux sessions.
 
 Le graphique en euros compare le gain net cumulé et le gain théorique cumulé par date ou par tournoi, toutes positions confondues. Le filtre de position s’applique uniquement au graphique en jetons. Cliquez sur un élément de la légende pour masquer ou afficher la courbe correspondante.

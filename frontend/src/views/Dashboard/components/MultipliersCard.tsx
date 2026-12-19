@@ -40,6 +40,11 @@ export default function MultipliersCard() {
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
+    if (!heroName) {
+      setStats([])
+      setIsLoading(false)
+      return
+    }
     let cancelled = false
     // Loading starts with the filter change, not after the debounce, so stale rows are never shown as current.
     setIsLoading(true)

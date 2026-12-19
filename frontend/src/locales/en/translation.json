@@ -357,6 +357,9 @@
   "header": {
     "search_placeholder": "Search hand, player...",
     "select_hero": "Select...",
+    "selected_heroes": "{{count}} players",
+    "hero_selection_hint": "Select your accounts to combine their stats. Click again to remove one.",
+    "clear_heroes": "Clear selection",
     "hero_detected": "Hero detected",
     "hero_selected_auto": "Player {{name}} was automatically selected.",
     "update_available": "Update available",

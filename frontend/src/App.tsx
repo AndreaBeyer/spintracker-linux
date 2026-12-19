@@ -46,7 +46,7 @@ export default function App() {
 
   // Any change to the global filters reloads the shared dashboard data.
   useEffect(() => {
-    if (hasHydrated && isInitialized && heroName) void refreshAll()
+    if (hasHydrated && isInitialized) void refreshAll()
   }, [heroName, dateRange, customDateFrom, customDateTo, buyIn, selectedSession, hasHydrated, isInitialized, refreshAll])
 
   return (

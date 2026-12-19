@@ -12,6 +12,7 @@ import { useReplayerStore } from '@/stores/replayerStore'
 import { parseCards } from '@/utils/formatters'
 import AliasManagement from './AliasManagement'
 import { logError } from '@/utils/log'
+import { selectedHeroNames } from '@/utils/heroNames'
 import { displayPlayerName } from '@/utils/playerName'
 
 const PAGE_SIZE = 50
@@ -338,7 +339,7 @@ export default function Players() {
                   </h2>
                   <p className="text-xs text-gray-400">
                     {playerHands?.total || 0} {t('players.total_hands')}
-                    {heroName ? <span className="ml-2 text-primary-400">• {t('players.hero_label', { name: displayPlayerName(heroName) })}</span> : <span className="ml-2 text-primary-400">• {t('common.select_hero')}</span>}
+                    {heroName ? <span className="ml-2 text-primary-400">• {t('players.hero_label', { name: selectedHeroNames(heroName).map(displayPlayerName).join(', ') })}</span> : <span className="ml-2 text-primary-400">• {t('common.select_hero')}</span>}
                   </p>
                 </div>
               </div>

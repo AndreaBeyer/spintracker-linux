@@ -43,10 +43,12 @@ export default function HandHistory() {
   const openSingleHandReplayer = useReplayerStore((s) => s.openSingleHandReplayer)
   const openReplayerForQueue = useReplayerStore((s) => s.openReplayerWindowForQueue)
 
-  const { viewMode, filters, loadData } = hands
+  const { viewMode, filters, loadData, clearSelection } = hands
   const isTournaments = viewMode === 'tournaments'
   const total = isTournaments ? hands.totalTournaments : hands.totalHandsCount
   const totalPages = Math.ceil(total / hands.pageSize)
+
+  useEffect(() => { clearSelection() }, [heroName, clearSelection])
 
   useEffect(() => {
     loadData()
@@ -68,9 +70,9 @@ export default function HandHistory() {
     }
   }, [heroName])
 
-  const handleReplayTournament = async (gameId: string | number) => {
-    await hands.loadTournamentHands(gameId)
-    const handIds = useHandsStore.getState().tournamentHands.map((h) => h.id)
+  const handleReplayTournament = async (gameId: string | number, room: string) => {
+    const rows = await hands.loadTournamentHands(gameId, room)
+    const handIds = rows.map((h) => h.id)
     if (handIds.length) await openReplayerForQueue(handIds, 0, heroName)
   }
 
@@ -129,7 +131,7 @@ export default function HandHistory() {
                   onSelectTournament={hands.selectTournament}
                   onSelectHand={(id) => void hands.selectHand(id)}
                   onSort={hands.setSortBy}
-                  onReplayTournament={(id) => void handleReplayTournament(id)}
+                  onReplayTournament={handleReplayTournament}
                   onReplayHand={(id) => void openSingleHandReplayer(id, heroName)}
                 />
                 <Pagination page={hands.currentPage} totalPages={totalPages} onPage={hands.setPage} />

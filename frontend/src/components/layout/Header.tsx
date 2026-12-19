@@ -14,11 +14,12 @@ import { useNotificationStore } from '@/stores/notificationStore'
 import { useProgressStore } from '@/stores/progressStore'
 import { useUpdateStore } from '@/stores/updateStore'
 import { formatCurrency, formatDate } from '@/utils/formatters'
-import { heroRoomOf } from '@/utils/heroNames'
+import { heroRoomOf, selectedHeroNames, toggleHero } from '@/utils/heroNames'
 import { displayPlayerName } from '@/utils/playerName'
 
 const RECENT_SESSIONS_SHOWN = 5
 const PLAYER_LIST_LIMIT = 500
+const PLAYER_SEARCH_DELAY_MS = 200
 
 function formatTime(dateStr: string | null | undefined): string {
   if (!dateStr) return '—'
@@ -43,6 +44,7 @@ export default function Header() {
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [players, setPlayers] = useState<Json[]>([])
   const [searchTerm, setSearchTerm] = useState('')
+  const [matches, setMatches] = useState<Json[]>([])
   const [heroOpen, setHeroOpen] = useState(false)
   const [dateMenu, setDateMenu] = useState<'session' | 'custom' | null>(null)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
@@ -72,13 +74,41 @@ export default function Header() {
   }, [filters.customDateFrom, filters.customDateTo])
 
   const heroAlias = filters.aliases.find((alias) => alias.name === filters.heroName)
-  const heroRoom = useMemo(
-    () => heroRoomOf(filters.heroName, players, heroAlias?.players),
-    [filters.heroName, players, heroAlias],
+  const selectedNames = useMemo<string[]>(
+    () => heroAlias ? heroAlias.players.map((player: Json) => player.name) : selectedHeroNames(filters.heroName),
+    [filters.heroName, heroAlias],
   )
+  const selected = useMemo(() => new Set(selectedNames), [selectedNames])
+  const playerByName = useMemo(() => new Map([...players, ...matches].map((p) => [p.name, p])), [players, matches])
+  const grouped = !heroAlias && selectedNames.length > 1
+  const heroRoom = heroAlias ? heroRoomOf(filters.heroName, players, heroAlias.players)
+    : grouped ? null : playerByName.get(filters.heroName)?.room
+  const showSelected = grouped || (!heroAlias && filters.heroName && !players.some((p) => p.name === filters.heroName))
+  const heroLabel = grouped ? t('header.selected_heroes', { count: selectedNames.length })
+    : filters.heroName ? displayPlayerName(filters.heroName) : t('header.select_hero')
+  const closeHeroes = () => {
+    setHeroOpen(false)
+    setSearchTerm('')
+  }
 
-  const needle = searchTerm.toLowerCase()
-  const filteredPlayers = useMemo(() => players.filter((p) => p.name.toLowerCase().includes(needle)), [players, needle])
+  const needle = searchTerm.trim().toLowerCase()
+  useEffect(() => {
+    if (!needle || players.length < PLAYER_LIST_LIMIT) return
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      const result = await ipcService.getPlayers({ limit: PLAYER_LIST_LIMIT, minHands: 1, search: needle })
+      if (!cancelled && result.success) setMatches(result.data)
+    }, PLAYER_SEARCH_DELAY_MS)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [needle, players])
+
+  const filteredPlayers = useMemo(() => {
+    const rows = needle ? [...playerByName.values()] : players
+    return rows.filter((p) => p.name.toLowerCase().includes(needle))
+  }, [players, playerByName, needle])
   const filteredAliases = useMemo(() => filters.aliases.filter((a) => a.name.toLowerCase().includes(needle)), [filters.aliases, needle])
 
   const mainDateFilters: { id: DateRange; label: string }[] = [
@@ -166,22 +196,26 @@ export default function Header() {
             <button
               type="button"
               className="flex items-center gap-2 rounded-full border border-dark-200 bg-dark-400 py-1 pl-1 pr-2.5 hover:border-dark-100 transition-colors"
-              onClick={() => setHeroOpen(!heroOpen)}
+              aria-expanded={heroOpen}
+              onClick={() => heroOpen ? closeHeroes() : setHeroOpen(true)}
             >
               <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-dark-300 text-primary-500">
                 <RoomLogo
                   room={heroRoom}
-                  fallback={heroAlias ? <Users className="h-4 w-4" /> : <UserRound className="h-4 w-4" />}
+                  fallback={heroAlias || grouped ? <Users className="h-4 w-4" /> : <UserRound className="h-4 w-4" />}
                 />
               </span>
               <span className="text-gray-500">{t('common.hero')}</span>
-              <b className="max-w-[160px] truncate font-medium text-gray-200">{filters.heroName ? displayPlayerName(filters.heroName) : t('header.select_hero')}</b>
+              <b className="max-w-[160px] truncate font-medium text-gray-200" title={selectedNames.map(displayPlayerName).join(', ')}>{heroLabel}</b>
               <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
             </button>
             {heroOpen && (
               <>
-                <div className="fixed inset-0 z-40" onClick={() => setHeroOpen(false)} />
-                <div className={clsx(menuPanel, 'right-0 w-64 max-h-[400px]')}>
+                <div className="fixed inset-0 z-40" onClick={closeHeroes} />
+                <div
+                  className={clsx(menuPanel, 'right-0 w-72 max-h-[min(460px,75vh)]')}
+                  onKeyDown={(event) => { if (event.key === 'Escape') closeHeroes() }}
+                >
                   <div className="p-2 border-b border-dark-200">
                     <div className="relative">
                       <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-500" />
@@ -195,12 +229,30 @@ export default function Header() {
                       />
                     </div>
                   </div>
+                  <p className="px-3 py-2 text-xs text-gray-400">{t('header.hero_selection_hint')}</p>
+                  {showSelected && (
+                    <div className="flex flex-wrap gap-1 px-2 pb-2 max-h-24 overflow-y-auto">
+                      {selectedNames.map((name) => (
+                        <button
+                          key={name}
+                          type="button"
+                          title={name}
+                          className="flex items-center gap-1 rounded-full bg-primary-500/10 px-2 py-1 text-xs text-primary-400 hover:bg-primary-500/20"
+                          onClick={() => filters.setHeroName(toggleHero(selectedNames, name))}
+                        >
+                          {playerByName.get(name)?.room && <RoomLogo room={playerByName.get(name)?.room} />}
+                          <span className="truncate max-w-32">{displayPlayerName(name)}</span>
+                          <X className="h-3 w-3" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <div className="overflow-y-auto flex-1">
                     {filteredAliases.length > 0 && (
                       <div className="px-2 py-1 bg-dark-400/50 text-[10px] font-bold text-gray-500 uppercase tracking-wider">{t('common.aliases', 'Aliases')}</div>
                     )}
                     {filteredAliases.map((a) => (
-                      <div key={`alias-${a.id}`} className={menuItem(filters.heroName === a.name)} onClick={() => { filters.setHeroName(a.name); setHeroOpen(false) }}>
+                      <div key={`alias-${a.id}`} className={menuItem(filters.heroName === a.name)} onClick={() => { filters.setHeroName(heroAlias === a ? null : a.name); closeHeroes() }}>
                         <div className="flex items-center gap-2">
                           <Users className="w-4 h-4 text-primary-400" />
                           <div className="flex flex-col">
@@ -215,18 +267,43 @@ export default function Header() {
                     {filteredPlayers.length > 0 && (
                       <div className="px-2 py-1 bg-dark-400/50 text-[10px] font-bold text-gray-500 uppercase tracking-wider">{t('common.players')}</div>
                     )}
-                    {filteredPlayers.map((p) => (
-                      <div key={p.id} className={menuItem(filters.heroName === p.name)} onClick={() => { filters.setHeroName(p.name); setHeroOpen(false) }}>
-                        <div className="flex items-center gap-2">
-                          <RoomLogo room={p.room} />
-                          <div className="flex flex-col">
-                            <span className="font-medium" title={p.name}>{displayPlayerName(p.name)}</span>
-                            <span className="text-xs text-gray-500">{p.total_hands} {t('common.hands')}</span>
-                          </div>
-                        </div>
-                        {filters.heroName === p.name && <Dot />}
-                      </div>
-                    ))}
+                    {filteredPlayers.map((p) => {
+                      const active = selected.has(p.name)
+                      return (
+                        <button
+                          type="button"
+                          key={p.id}
+                          aria-pressed={active}
+                          className={clsx(menuItem(active), 'w-full text-left')}
+                          onClick={() => filters.setHeroName(toggleHero(selectedNames, p.name))}
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <RoomLogo room={p.room} />
+                            <span className="flex flex-col min-w-0">
+                              <span className="font-medium truncate" title={p.name}>{displayPlayerName(p.name)}</span>
+                              <span className="text-xs text-gray-500">{p.total_hands} {t('common.hands')}</span>
+                            </span>
+                          </span>
+                          <span className={clsx('flex h-4 w-4 shrink-0 items-center justify-center rounded border',
+                            active ? 'bg-primary-500 border-primary-500 text-onprimary' : 'border-gray-500')}>
+                            {active && <Check className="h-3 w-3" />}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <div className="flex items-center justify-between border-t border-dark-200 px-3 py-2 text-xs">
+                    <button
+                      type="button"
+                      disabled={!filters.heroName}
+                      onClick={() => filters.setHeroName(null)}
+                      className="text-gray-400 hover:text-gray-100 disabled:opacity-50"
+                    >
+                      {t('header.clear_heroes')}
+                    </button>
+                    <button type="button" className="font-medium text-primary-400 hover:text-primary-300" onClick={closeHeroes}>
+                      {t('common.close')}
+                    </button>
                   </div>
                 </div>
               </>

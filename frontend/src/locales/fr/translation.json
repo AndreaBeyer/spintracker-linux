@@ -357,6 +357,9 @@
   "header": {
     "search_placeholder": "Rechercher une main, joueur...",
     "select_hero": "Sélectionner...",
+    "selected_heroes": "{{count}} joueurs",
+    "hero_selection_hint": "Cochez vos pseudos pour cumuler leurs statistiques. Cliquez à nouveau pour en retirer un.",
+    "clear_heroes": "Tout désélectionner",
     "hero_detected": "Héro détecté",
     "hero_selected_auto": "Le joueur {{name}} a été sélectionné automatiquement.",
     "update_available": "Mise à jour disponible",

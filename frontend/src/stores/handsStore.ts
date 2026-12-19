@@ -33,7 +33,7 @@ interface HandsState {
   loadTournaments: () => Promise<void>
   loadHandsList: () => Promise<void>
   loadData: () => Promise<void>
-  loadTournamentHands: (gameId: string | number) => Promise<void>
+  loadTournamentHands: (gameId: string | number, room: string) => Promise<Json[]>
   setViewMode: (mode: ViewMode) => void
   setPage: (page: number) => void
   setSortBy: (sortBy: string) => void
@@ -46,6 +46,7 @@ interface HandsState {
 // Only the answer to the latest request is kept: a slow older one must not overwrite it.
 let tournamentsRequest = 0
 let handsRequest = 0
+let tournamentHandsRequest = 0
 
 export const useHandsStore = create<HandsState>((set, get) => ({
   tournaments: [],
@@ -123,15 +124,22 @@ export const useHandsStore = create<HandsState>((set, get) => ({
 
   loadData: () => (get().viewMode === 'tournaments' ? get().loadTournaments() : get().loadHandsList()),
 
-  loadTournamentHands: async (gameId) => {
-    set({ isLoadingHands: true })
+  loadTournamentHands: async (gameId, room) => {
+    const request = ++tournamentHandsRequest
+    const { heroName } = useFilterStore.getState()
+    set({ isLoadingHands: true, tournamentHands: [] })
     try {
-      const result = await ipcService.getTournamentHands(gameId, useFilterStore.getState().heroName)
-      if (result?.success) set({ tournamentHands: result.data ?? [] })
+      const result = await ipcService.getTournamentHands(gameId, heroName)
+      if (request !== tournamentHandsRequest || heroName !== useFilterStore.getState().heroName) return []
+      // Tournament numbers are only unique within a room.
+      const rows = result?.success ? (result.data ?? []).filter((hand: Json) => (hand.room ?? 'Unknown') === room) : []
+      set({ tournamentHands: rows })
+      return rows
     } catch (error) {
       logError('Failed to load tournament hands:', error)
+      return []
     } finally {
-      set({ isLoadingHands: false })
+      if (request === tournamentHandsRequest) set({ isLoadingHands: false })
     }
   },
 
@@ -171,7 +179,7 @@ export const useHandsStore = create<HandsState>((set, get) => ({
 
   selectTournament: (tournament) => {
     set({ selectedTournament: tournament })
-    if (tournament) void get().loadTournamentHands(tournament.gameId ?? tournament.GameId)
+    if (tournament) void get().loadTournamentHands(tournament.gameId ?? tournament.GameId, tournament.room ?? tournament.Room)
     else set({ tournamentHands: [] })
   },
 

@@ -1,5 +1,29 @@
 import type { Json } from '@/services/ipcService'
 
+// Keep single names and saved aliases unchanged. The unit separator marks a JSON
+// list for the shared hero filter in hands_query.rs, without creating an alias.
+const SELECTION_PREFIX = '\u001f'
+
+export function selectedHeroNames(hero: string | null): string[] {
+  if (!hero) return []
+  if (!hero.startsWith(SELECTION_PREFIX)) return [hero]
+  try {
+    const names: unknown = JSON.parse(hero.slice(SELECTION_PREFIX.length))
+    if (Array.isArray(names) && names.every((name): name is string => typeof name === 'string' && name.length > 0)) {
+      return [...new Set(names)]
+    }
+  } catch {
+    // Treat a legacy nickname beginning with the marker as a literal name.
+  }
+  return [hero]
+}
+
+export function toggleHero(names: string[], name: string): string | null {
+  const next = names.includes(name) ? names.filter((entry) => entry !== name) : [...names, name]
+  if (next.length < 2) return next[0] ?? null
+  return SELECTION_PREFIX + JSON.stringify(next)
+}
+
 const lower = (text: unknown): string => (typeof text === 'string' ? text.trim().toLowerCase() : '')
 
 /**
@@ -8,6 +32,8 @@ const lower = (text: unknown): string => (typeof text === 'string' ? text.trim()
  */
 export function heroNamesOf(heroName: string | null, aliases: Json[]): string[] {
   if (!heroName?.trim()) return []
+  const selected = selectedHeroNames(heroName)
+  if (selected.length > 1) return selected
   const wanted = lower(heroName)
   const names = new Set<string>([heroName.trim()])
   for (const alias of aliases) {
