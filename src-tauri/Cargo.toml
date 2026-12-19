@@ -1,6 +1,6 @@
 [package]
 name = "spintracker"
-version = "1.6.2"
+version = "1.6.3"
 description = "Free, open-source poker tracker for Spin & Go tournaments."
 authors = ["florentvdry"]
 edition = "2021"
