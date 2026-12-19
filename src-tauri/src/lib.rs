@@ -13,6 +13,19 @@ use std::time::Duration;
 use tauri::{Manager, WindowEvent};
 use tauri_plugin_log::{Target, TargetKind};
 
+const MIN_SPLASH_DURATION: Duration = Duration::from_secs(1);
+const SPLASH_LOAD_TIMEOUT: Duration = Duration::from_secs(5);
+
+#[derive(Default)]
+struct SplashReady(tokio::sync::Notify);
+
+impl SplashReady {
+    async fn after_load(&self) {
+        tokio::time::sleep(MIN_SPLASH_DURATION).await;
+        self.0.notify_one();
+    }
+}
+
 const STARTUP_UPDATE_CHECK_DELAY: Duration = Duration::from_secs(3);
 // The UI signals readiness as soon as it has loaded (the backend may still be opening). If it never does,
 // show the main window anyway so the splash screen cannot stay on top forever.
@@ -24,6 +37,17 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(SplashReady::default())
+        .on_page_load(|webview, payload| {
+            if webview.label() == "splash"
+                && matches!(payload.event(), tauri::webview::PageLoadEvent::Finished)
+            {
+                let app = webview.app_handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    app.state::<SplashReady>().after_load().await;
+                });
+            }
+        })
         .manage(backend::BackendState::default())
         .manage(autoimport::AutoImportState::default())
         .manage(hud::OverlayState::default())
@@ -64,7 +88,7 @@ pub fn run() {
                     if backend::updating_statistics(SPLASH_FAILSAFE_DELAY) {
                         continue;
                     }
-                    commands::app_ready(failsafe_handle);
+                    commands::show_main_window(&failsafe_handle);
                     break;
                 }
             });
@@ -124,4 +148,19 @@ pub fn run() {
         .expect("error while building SpinTracker");
 
     app.run(|_handle, _event| {});
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn splash_stays_visible_for_at_least_one_second_after_load() {
+        let ready = SplashReady::default();
+        let start = tokio::time::Instant::now();
+        ready.after_load().await;
+        assert!(start.elapsed() >= Duration::from_secs(1));
+        // A slower main window must still receive the signal.
+        assert!(std::pin::pin!(ready.0.notified()).as_mut().enable());
+    }
 }

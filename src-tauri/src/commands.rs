@@ -237,7 +237,19 @@ pub fn frontend_log(level: String, message: String) {
 
 /// Called by the UI once initialization is done: swaps the splash for the app.
 #[tauri::command]
-pub fn app_ready(app: AppHandle) -> Value {
+pub async fn app_ready(app: AppHandle) -> Value {
+    // A failed splash load must not prevent access to the main window.
+    if app.get_webview_window("splash").is_some() {
+        let ready = app.state::<crate::SplashReady>();
+        if tokio::time::timeout(crate::SPLASH_LOAD_TIMEOUT, ready.0.notified()).await.is_err() {
+            log::warn!("Timed out waiting for the splash screen");
+        }
+    }
+    show_main_window(&app);
+    json!({ "success": true })
+}
+
+pub fn show_main_window(app: &AppHandle) {
     if let Some(main) = app.get_webview_window("main") {
         let _ = main.unminimize();
         let _ = main.maximize();
@@ -248,7 +260,6 @@ pub fn app_ready(app: AppHandle) -> Value {
         // `destroy` skips the close request, which quits the app when the user closes the splash.
         let _ = splash.destroy();
     }
-    json!({ "success": true })
 }
 
 // Async on purpose: building a window from a synchronous command deadlocks the webview on Windows,
