@@ -72,20 +72,42 @@ fn file_state(path: &Path) -> Result<(i64, i64)> {
 
 /// Text files of a folder tree: the hand histories and the tournament summaries a room writes.
 pub fn list_history_files(dir: &Path) -> Vec<PathBuf> {
+    list_import_files(dir, is_history_file)
+}
+
+/// Scan watched folders without following links into unrelated directories or cycles.
+pub fn list_import_files(dir: &Path, accepts: fn(&Path) -> bool) -> Vec<PathBuf> {
     let mut found = Vec::new();
-    collect_history_files(dir, &mut found);
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(folder) = pending.pop() {
+        let entries = match std::fs::read_dir(&folder) {
+            Ok(entries) => entries,
+            Err(err) => {
+                log::warn!("[auto-import] cannot list {}: {err}", folder.display());
+                continue;
+            }
+        };
+        for entry in entries {
+            match entry.and_then(|e| Ok((e.path(), e.file_type()?))) {
+                Ok((path, kind)) if kind.is_dir() => pending.push(path),
+                Ok((path, kind)) if kind.is_file() && accepts(&path) => found.push(path),
+                Ok(_) => {}
+                Err(err) => log::warn!("[auto-import] cannot read entry in {}: {err}", folder.display()),
+            }
+        }
+    }
     found
 }
 
-fn collect_history_files(dir: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(entries) = std::fs::read_dir(dir) else { return };
-    for path in entries.filter_map(|e| e.ok().map(|e| e.path())) {
-        if path.is_dir() {
-            collect_history_files(&path, out);
-        } else if is_history_file(&path) {
-            out.push(path);
-        }
-    }
+#[test]
+fn nested_history_files_exclude_archives() {
+    let root = tempfile::tempdir().unwrap();
+    let nested = root.path().join("account/session");
+    std::fs::create_dir_all(&nested).unwrap();
+    let history = nested.join("hands.TXT");
+    std::fs::write(&history, "").unwrap();
+    std::fs::write(nested.join("export.zip"), "").unwrap();
+    assert_eq!(list_history_files(root.path()), vec![history]);
 }
 
 /// A `.txt` file, the only kind the supported rooms write.

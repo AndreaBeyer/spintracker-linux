@@ -5,3 +5,5 @@ This is an independent Debian port of [SpinTracker for Windows](https://github.c
 **Linux compatibility:** The amd64 (x86-64) package was tried on **Debian 13**. It was built on Ubuntu 24.04 and is expected to work on **Ubuntu 24.04 LTS** and other recent Debian- or Ubuntu-based distributions. Those other distributions have not been tested.
 
 The app runs natively without Wine. It supports hand history imports, statistics and post-session replay. Thanks to Florent and all upstream contributors. The fork retains the [MIT license](LICENSE).
+
+Automatic import includes all subfolders of each watched folder for Winamax and Unibet text histories and Betclic ZIP exports.

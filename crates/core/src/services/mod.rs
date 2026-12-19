@@ -14,4 +14,4 @@ pub mod training;
 pub mod user_ranges;
 
 pub use importer::{ImportSummary, Importer};
-pub use live_import::{is_history_file, list_history_files, LiveImport, LiveMode};
+pub use live_import::{is_history_file, list_history_files, list_import_files, LiveImport, LiveMode};

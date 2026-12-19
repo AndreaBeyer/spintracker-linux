@@ -15,7 +15,7 @@ use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use spintracker_core::api::Backend;
-use spintracker_core::services::{is_history_file, list_history_files};
+use spintracker_core::services::{is_history_file, list_import_files};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::backend::{self, BackendState};
@@ -259,7 +259,7 @@ fn is_zip(path: &Path) -> bool {
 
 fn accepts_file(path: &Path, folders: &[PathBuf], zip_folders: &[PathBuf]) -> bool {
     if is_zip(path) {
-        path.parent().is_some_and(|parent| zip_folders.iter().any(|folder| folder == parent))
+        zip_folders.iter().any(|folder| path.starts_with(folder))
     } else {
         is_history_file(path) && folders.iter().any(|folder| path.starts_with(folder))
     }
@@ -398,20 +398,20 @@ impl Worker {
 
     fn watch_folders(&self) -> notify::Result<RecommendedWatcher> {
         let tx = self.tx.clone();
-        let mut watcher = notify::recommended_watcher(move |event: notify::Result<Event>| match event {
+        let mut watcher = RecommendedWatcher::new(move |event: notify::Result<Event>| match event {
             Ok(event) => {
                 for path in changed_history_files(event) {
                     let _ = tx.send(Msg::Changed(path));
                 }
             }
             Err(err) => log::warn!("[auto-import] watcher error: {err}"),
-        })?;
+        }, notify::Config::default().with_follow_symlinks(false))?;
         for folder in &self.folders {
             watcher.watch(folder, RecursiveMode::Recursive)?;
         }
         for folder in &self.zip_folders {
             if !self.folders.contains(folder) {
-                watcher.watch(folder, RecursiveMode::NonRecursive)?;
+                watcher.watch(folder, RecursiveMode::Recursive)?;
             }
         }
         Ok(watcher)
@@ -422,38 +422,13 @@ impl Worker {
         self.last_sweep = Instant::now();
         let Some(backend) = self.app.state::<BackendState>().ready() else { return };
         let mut changed = Vec::new();
-        for folder in &self.folders {
-            for path in list_history_files(folder) {
-                match backend.importer().needs_live_import(&path) {
-                    Ok(true) => changed.push(path),
-                    Ok(false) => {}
-                    Err(err) => log::debug!("[auto-import] cannot check {}: {err}", path.display()),
-                }
-            }
-        }
-        for folder in &self.zip_folders {
-            let entries = match fs::read_dir(folder) {
-                Ok(entries) => entries,
-                Err(err) => {
-                    log::warn!("[auto-import] cannot list {}: {err}", folder.display());
-                    continue;
-                }
-            };
-            for entry in entries {
-                let path = match entry {
-                    Ok(entry) => entry.path(),
-                    Err(err) => {
-                        log::warn!("[auto-import] cannot read folder entry: {err}");
-                        continue;
-                    }
-                };
-                if is_zip(&path) && !path.is_symlink() && path.is_file() {
-                    match backend.importer().needs_live_import(&path) {
-                        Ok(true) => changed.push(path),
-                        Ok(false) => {}
-                        Err(err) => log::warn!("[auto-import] cannot check {}: {err}", path.display()),
-                    }
-                }
+        let histories = self.folders.iter().flat_map(|folder| list_import_files(folder, is_history_file));
+        let archives = self.zip_folders.iter().flat_map(|folder| list_import_files(folder, is_zip));
+        for path in histories.chain(archives) {
+            match backend.importer().needs_live_import(&path) {
+                Ok(true) => changed.push(path),
+                Ok(false) => {}
+                Err(err) => log::warn!("[auto-import] cannot check {}: {err}", path.display()),
             }
         }
         // Old events are already pending; the sweep adds its files as if they had just changed.
@@ -578,10 +553,23 @@ mod tests {
         let exports = [PathBuf::from("exports")];
         let accepts = |path: &str| accepts_file(Path::new(path), &folders, &exports);
         assert!(accepts("exports/hands.ZIP"));
+        assert!(accepts("exports/account/session/hands.zip"));
+        assert!(!accepts("exports-other/hands.zip"));
         assert!(!accepts("exports/hands.txt"));
         assert!(!accepts("exports/hands.zip.part"));
         assert!(!accepts("history/hands.zip"));
         assert!(accepts("history/nested/hands.txt"));
+    }
+
+    #[test]
+    fn archive_scan_includes_nested_exports_only() {
+        let root = tempfile::tempdir().unwrap();
+        let nested = root.path().join("account/session");
+        fs::create_dir_all(&nested).unwrap();
+        let archive = nested.join("hands.ZIP");
+        fs::write(&archive, "").unwrap();
+        fs::write(nested.join("hands.txt"), "").unwrap();
+        assert_eq!(list_import_files(root.path(), is_zip), vec![archive]);
     }
 
     #[test]
@@ -596,6 +584,8 @@ mod tests {
             }
         })
         .unwrap();
+        let nested = dir.path().join("account/session");
+        fs::create_dir_all(&nested).unwrap();
         watcher.watch(dir.path(), RecursiveMode::Recursive).unwrap();
 
         let history = dir.path().join("hands.txt");
@@ -614,8 +604,8 @@ mod tests {
             assert_eq!(path.file_name(), history.file_name());
         }
 
-        let partial = dir.path().join("export.zip.part");
-        let archive = dir.path().join("export.ZIP");
+        let partial = nested.join("export.zip.part");
+        let archive = nested.join("export.ZIP");
         fs::write(&partial, "partial download").unwrap();
         fs::rename(partial, &archive).unwrap();
         let event = rx.recv_timeout(Duration::from_secs(5)).expect("an event for the completed ZIP");
