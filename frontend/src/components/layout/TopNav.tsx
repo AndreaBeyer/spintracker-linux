@@ -3,7 +3,6 @@ import { Link, useLocation } from 'react-router-dom'
 import { SlidersHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
-import logo from '@/assets/logo.png'
 
 /** Application bar: logo, page tabs, then the actions passed as children (hero, import, ...). */
 export default function TopNav({ children }: { children?: ReactNode }) {
@@ -22,7 +21,7 @@ export default function TopNav({ children }: { children?: ReactNode }) {
   return (
     <header className="h-14 shrink-0 flex items-center gap-6 px-6 bg-dark-600">
       <div className="flex items-center gap-2.5">
-        <img src={logo} alt="SpinTracker" className="w-6 h-6 object-contain" />
+        <img src="./logo.png" alt="SpinTracker" className="w-6 h-6 object-contain" />
         <span className="font-semibold text-[15px] text-gray-100">SpinTracker</span>
       </div>
 
