@@ -10,14 +10,6 @@ SpinTracker fonctionne nativement sous Linux. Importez vos historiques de Spin &
 
 Le paquet x86-64 a été compilé sous Ubuntu 24.04 et testé sous Debian 13. Il devrait également fonctionner sous Ubuntu 24.04 LTS et sur d’autres distributions récentes dérivées de Debian ou d’Ubuntu. Ces configurations n’ont pas été testées.
 
-## Mises à jour sous Linux
-
-Au démarrage, SpinTracker vérifie la dernière version stable publiée sur le dépôt GitHub de ce portage. Vous pouvez aussi lancer la vérification dans **Paramètres → À propos → Vérifier les mises à jour**. Si cette vérification manuelle échoue, SpinTracker ouvre la [page des versions](https://github.com/AndreaBeyer/spintracker-linux/releases) dans votre navigateur par défaut. Un échec au démarrage n’ouvre jamais le navigateur.
-
-Aucun historique de mains ni pseudonyme n’est transmis. Vous choisissez quand télécharger la mise à jour et redémarrer. SpinTracker vérifie la signature du paquet et sa version avant l’installation.
-
-Si vous utilisez la version 1.6.2 publiée à l’origine, installez manuellement la première version qui intègre ce système. Consultez le [guide des mises à jour Linux et de la signature (en anglais)](LINUX.md#linux-updates).
-
 ## Jouer au poker sous Linux
 
 SpinTracker fonctionne sans Wine ni Windows. Le choix de l’environnement de jeu dépend du logiciel de votre salle de poker.
