@@ -176,22 +176,39 @@ fn winrate_chart_matches_the_former_backend() {
         },
     )
     .unwrap();
-    assert_same("chart_husb_day3.json", without_tournament_number(heads_up));
+    assert_same("chart_husb_day3.json", legacy_chart_fields(heads_up));
     let big_blind = stats::winrate_chart(&conn, &ChartQuery { position: Some("3W_BB".into()), ..Default::default() }).unwrap();
-    assert_same("chart_3wbb.json", without_tournament_number(big_blind));
+    assert_same("chart_3wbb.json", legacy_chart_fields(big_blind));
 }
 
-/// The tournament number was added after the former backend: it has no counterpart in the golden files.
-fn without_tournament_number(points: Vec<Value>) -> Value {
+/// Keep only the fields available in the former backend.
+fn legacy_chart_fields(points: Vec<Value>) -> Value {
     Value::Array(
         points
             .into_iter()
             .map(|mut p| {
                 p.as_object_mut().unwrap().remove("tournament");
+                p.as_object_mut().unwrap().remove("euro_ev_profit");
                 p
             })
             .collect(),
     )
+}
+
+#[test]
+fn chart_ev_profit_matches_dashboard_at_tournament_completion() {
+    let conn = database().conn().unwrap();
+    let points = stats::winrate_chart(&conn, &ChartQuery::default()).unwrap();
+    let dashboard = stats::dashboard_stats(&conn, &StatsQuery::default()).unwrap();
+    let mut completed = std::collections::HashSet::new();
+    for (i, point) in points.iter().enumerate().rev() {
+        if !completed.insert(point["tournament"].as_u64().unwrap()) {
+            let previous = if i == 0 { 0.0 } else { points[i - 1]["euro_ev_profit"].as_f64().unwrap() };
+            assert_eq!(point["euro_ev_profit"], previous);
+        }
+    }
+    let total = points.last().unwrap()["euro_ev_profit"].as_f64().unwrap();
+    assert!((total - dashboard["total_ev_profit"].as_f64().unwrap()).abs() <= 0.005);
 }
 
 #[test]

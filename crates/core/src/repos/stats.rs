@@ -732,6 +732,7 @@ struct ChartHand {
     game_id: Option<String>,
     figures: TournamentFigures,
     hand_profit: f64,
+    hand_ev: f64,
 }
 
 pub fn winrate_chart(conn: &Connection, q: &ChartQuery) -> Result<Vec<Value>> {
@@ -764,7 +765,7 @@ pub fn winrate_chart(conn: &Connection, q: &ChartQuery) -> Result<Vec<Value>> {
             SUM(COALESCE(CASE WHEN NOT (ph.went_to_showdown = 1) THEN ph.net_profit ELSE 0 END, 0)) OVER (ORDER BY h.date_time, h.id) as cumulative_no_showdown,
             SUM(COALESCE(ph.net_won_adjusted, ph.net_profit)) OVER (ORDER BY h.date_time, h.id) as cumulative_ev,
             h.game_id, h.buy_in, h.prize_pool, h.player_count,
-            ph.net_profit as hand_profit, h.multiplier, h.position, h.room
+            ph.net_profit as hand_profit, h.multiplier, h.position, h.room, ph.net_won_adjusted
          FROM {}
          {}
          {}
@@ -781,6 +782,7 @@ pub fn winrate_chart(conn: &Connection, q: &ChartQuery) -> Result<Vec<Value>> {
                 cumulative_showdown: r.get(2)?,
                 cumulative_no_showdown: r.get(3)?,
                 cumulative_ev: r.get(4)?,
+                hand_ev: r.get::<_, Option<f64>>(13)?.unwrap_or(0.0),
                 game_id: r.get(5)?,
                 hand_profit,
                 figures: TournamentFigures {
@@ -813,7 +815,7 @@ pub fn winrate_chart(conn: &Connection, q: &ChartQuery) -> Result<Vec<Value>> {
             hands_by_game.entry(id).or_default().push(h);
         }
     }
-    let euro_of_game: HashMap<&str, f64> = games
+    let euro_of_game: HashMap<&str, (f64, f64)> = games
         .iter()
         .map(|&game| {
             let hands_of_game = &hands_by_game[game];
@@ -824,11 +826,13 @@ pub fn winrate_chart(conn: &Connection, q: &ChartQuery) -> Result<Vec<Value>> {
                 chip_profit: hands_of_game.iter().map(|h| h.hand_profit).sum(),
                 ..hands_of_game[0].figures
             };
-            (game, figures.euro_profit())
+            let chip_ev = hands_of_game.iter().map(|h| h.hand_ev).sum();
+            (game, (figures.euro_profit(), figures.expected_euro_profit(chip_ev)))
         })
         .collect();
 
     let mut cumulative_euro = 0.0;
+    let mut cumulative_euro_ev = 0.0;
     // Rank of each tournament in play order, so the chart can plot results per tournament.
     let tournament_number: HashMap<&str, usize> = games.iter().enumerate().map(|(i, &game)| (game, i + 1)).collect();
     // A hand without a tournament id stays with the tournament of the hand before it.
@@ -840,7 +844,9 @@ pub fn winrate_chart(conn: &Connection, q: &ChartQuery) -> Result<Vec<Value>> {
             if let Some(id) = h.game_id.as_deref().filter(|id| !id.is_empty()) {
                 current_tournament = tournament_number[id];
                 if last_hand_of.get(id) == Some(&i) {
-                    cumulative_euro += euro_of_game[id];
+                    let (profit, ev_profit) = euro_of_game[id];
+                    cumulative_euro += profit;
+                    cumulative_euro_ev += ev_profit;
                 }
             }
             json!({
@@ -851,6 +857,7 @@ pub fn winrate_chart(conn: &Connection, q: &ChartQuery) -> Result<Vec<Value>> {
                 "chips_won_showdown": h.cumulative_showdown,
                 "chips_won_no_showdown": h.cumulative_no_showdown,
                 "euro_profit": cumulative_euro,
+                "euro_ev_profit": cumulative_euro_ev,
             })
         })
         .collect())

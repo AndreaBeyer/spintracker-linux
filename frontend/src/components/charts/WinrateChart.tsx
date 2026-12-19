@@ -23,8 +23,10 @@ const LINE_COLORS: Record<LineKey, string> = {
   wonWithShowdown: '#7aa7ff',
   wonWithoutShowdown: '#ff7a6b',
   euroProfit: '#3fd49a',
+  euroEvProfit: '#eab308',
 }
 const CHIP_LINES: LineKey[] = ['chipsWon', 'netExpected', 'wonWithShowdown', 'wonWithoutShowdown']
+const EURO_LINES: LineKey[] = ['euroProfit', 'euroEvProfit']
 const CHART_HEIGHT = 500
 const POSITIONS = ['all', 'HU_SB', 'HU_BB', '3W_BTN', '3W_SB', '3W_BB'] as const
 const STATS_BOX_MIN_WIDTH = 250
@@ -41,6 +43,7 @@ function toPoints(raw: Json): ChartPoint[] {
       wonWithShowdown: item.chips_won_showdown ?? item.chipsWonShowdown ?? 0,
       wonWithoutShowdown: item.chips_won_no_showdown ?? item.chipsWonNoShowdown ?? 0,
       euroProfit: item.euroProfit ?? item.euro_profit ?? 0,
+      euroEvProfit: item.euroEvProfit ?? item.euro_ev_profit ?? 0,
     }))
   }
   if (raw?.labels && Array.isArray(raw.labels)) {
@@ -53,6 +56,7 @@ function toPoints(raw: Json): ChartPoint[] {
       wonWithShowdown: wonWithShowdown?.[i] || 0,
       wonWithoutShowdown: wonWithoutShowdown?.[i] || 0,
       euroProfit: euroProfit?.[i] || 0,
+      euroEvProfit: raw.euroEvProfit?.[i] ?? 0,
     }))
   }
   return []
@@ -81,7 +85,7 @@ export default function WinrateChart() {
   const xAxis = useChartPrefsStore((s) => s.xAxis)
   const shown = useMemo(() => (xAxis === 'tournaments' ? perTournament(data) : data), [data, xAxis])
   const [visible, setVisible] = useState<Record<LineKey, boolean>>({
-    chipsWon: true, netExpected: true, wonWithShowdown: true, wonWithoutShowdown: true, euroProfit: true,
+    chipsWon: true, netExpected: true, wonWithShowdown: true, wonWithoutShowdown: true, euroProfit: true, euroEvProfit: true,
   })
 
   const labels: Record<LineKey, string> = useMemo(
@@ -90,6 +94,7 @@ export default function WinrateChart() {
       netExpected: t('hand_history.table.ev_chips', 'EV Chips'),
       wonWithShowdown: t('common.showdown_winning', 'Showdown Won'),
       wonWithoutShowdown: t('common.non_showdown_winning', 'Non-Showdown Won'),
+      euroEvProfit: t('dashboard.ev_profit'),
       euroProfit: t('dashboard.net_profit', 'Net Profit (€)'),
     }),
     [t],
@@ -124,7 +129,7 @@ export default function WinrateChart() {
   }, [heroName, buyIn, dateRange, customDateFrom, customDateTo, selectedSession, lastUpdate, position])
 
   const option = useMemo((): echarts.EChartsOption => {
-    const keys: LineKey[] = chartMode === 'chips' ? CHIP_LINES : ['euroProfit']
+    const keys: LineKey[] = chartMode === 'chips' ? CHIP_LINES : EURO_LINES
     const series = keys
       .filter((key) => visible[key])
       .map((key) => ({
@@ -132,11 +137,11 @@ export default function WinrateChart() {
         type: 'line' as const,
         data: shown.map((d) => d[key]),
         itemStyle: { color: LINE_COLORS[key] },
-        showSymbol: false,
+        showSymbol: shown.length === 1,
         lineStyle: { width: chartMode === 'euro' ? 3 : 2 },
         emphasis: { focus: 'series' as const },
         large: true,
-        ...(chartMode === 'euro' && {
+        ...(key === 'euroProfit' && {
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
               { offset: 0, color: 'rgba(16, 185, 129, 0.3)' },
@@ -239,7 +244,7 @@ export default function WinrateChart() {
   }
 
   const toggleLine =(key: LineKey) => setVisible((v) => ({ ...v, [key]: !v[key] }))
-  const legendKeys: LineKey[] = chartMode === 'chips' ? CHIP_LINES : ['euroProfit']
+  const legendKeys: LineKey[] = chartMode === 'chips' ? CHIP_LINES : EURO_LINES
   const modeButton = (mode: ChartMode, label: string) => (
     <button
       onClick={() => setChartMode(mode)}

@@ -1,6 +1,6 @@
-export type ChartLineKey = 'chipsWon' | 'netExpected' | 'wonWithShowdown' | 'wonWithoutShowdown' | 'euroProfit'
+export type ChartLineKey = 'chipsWon' | 'netExpected' | 'wonWithShowdown' | 'wonWithoutShowdown' | 'euroProfit' | 'euroEvProfit'
 
-export const CHART_LINE_KEYS: ChartLineKey[] = ['chipsWon', 'netExpected', 'wonWithShowdown', 'wonWithoutShowdown', 'euroProfit']
+export const CHART_LINE_KEYS: ChartLineKey[] = ['chipsWon', 'netExpected', 'wonWithShowdown', 'wonWithoutShowdown', 'euroProfit', 'euroEvProfit']
 
 /** One point of the cumulative results chart. */
 export interface ChartPoint extends Record<ChartLineKey, number> {
@@ -24,14 +24,14 @@ export function perTournament(points: ChartPoint[]): ChartPoint[] {
     const tournament = Math.max(1, point.tournament)
     let result = results.get(tournament)
     if (!result) {
-      result = { label: point.label, tournament, chipsWon: 0, netExpected: 0, wonWithShowdown: 0, wonWithoutShowdown: 0, euroProfit: 0 }
+      result = { label: point.label, tournament, chipsWon: 0, netExpected: 0, wonWithShowdown: 0, wonWithoutShowdown: 0, euroProfit: 0, euroEvProfit: 0 }
       results.set(tournament, result)
     }
     for (const key of CHART_LINE_KEYS) result[key] += point[key] - (previous?.[key] ?? 0)
     previous = point
   }
 
-  const running: Record<ChartLineKey, number> = { chipsWon: 0, netExpected: 0, wonWithShowdown: 0, wonWithoutShowdown: 0, euroProfit: 0 }
+  const running: Record<ChartLineKey, number> = { chipsWon: 0, netExpected: 0, wonWithShowdown: 0, wonWithoutShowdown: 0, euroProfit: 0, euroEvProfit: 0 }
   return [...results.values()]
     .sort((a, b) => a.tournament - b.tournament)
     .map((result) => {

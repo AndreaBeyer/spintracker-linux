@@ -10,6 +10,7 @@ const point = (tournament: number, cumulative: number, label = `t${tournament}`)
   wonWithShowdown: cumulative,
   wonWithoutShowdown: cumulative,
   euroProfit: cumulative,
+  euroEvProfit: cumulative / 2,
 })
 
 describe('perTournament', () => {
@@ -23,6 +24,7 @@ describe('perTournament', () => {
     const points = [point(1, 10), point(2, -10), point(1, -5)]
     const result = perTournament(points)
     expect(result.map((p) => p.euroProfit)).toEqual([15, -5])
+    expect(result.map((p) => p.euroEvProfit)).toEqual([7.5, -2.5])
   })
 
   it('labels each tournament with the date of its first hand', () => {
