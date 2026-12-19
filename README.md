@@ -6,6 +6,8 @@ This is an independent Debian port of [SpinTracker for Windows](https://github.c
 
 The app runs natively without Wine. It supports hand history imports, statistics and post-session replay. Thanks to Florent and all upstream contributors. The fork retains the [MIT license](LICENSE).
 
+The dashboard shows average spins, net profit and EV profit per day played and per hour of session time for the selected filters. Concurrent tables count once toward play time. Gaps longer than two hours separate sessions.
+
 The dashboard’s euro chart compares cumulative net profit and EV profit by date or tournament. Click either legend entry to hide or show its line.
 
 Automatic import includes all subfolders of each watched folder for Winamax and Unibet text histories and Betclic ZIP exports.

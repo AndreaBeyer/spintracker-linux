@@ -102,7 +102,7 @@ fn dashboard(q: StatsQuery) -> Value {
     // Depends on today's date.
     v.as_object_mut().unwrap().remove("sessions_this_month");
     // Added after the former backend: it has no counterpart in the golden files.
-    for added in ["unpriced_tournaments", "total_ev_profit", "luck_profit", "main_room"] {
+    for added in ["unpriced_tournaments", "total_ev_profit", "luck_profit", "main_room", "averages"] {
         v.as_object_mut().unwrap().remove(added);
     }
     v

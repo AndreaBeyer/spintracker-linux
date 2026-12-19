@@ -686,6 +686,12 @@ pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
         "tournaments_by_position": tournaments_by_position,
         "sessions_this_month": sessions_this_month,
         "total_sessions": sessions.len(),
+        "averages": crate::stats::activity::averages(
+            sessions.iter().map(|s| (s.start, s.end)),
+            total_tournaments,
+            total_profit_euro,
+            total_ev_profit_euro,
+        ),
     }))
 }
 

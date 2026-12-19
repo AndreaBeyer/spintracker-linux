@@ -62,6 +62,22 @@ export default function Dashboard() {
     },
   ]
 
+  const averages = stats.averages
+  const activityRows = [
+    {
+      label: t('dashboard.per_active_day'),
+      spins: averages?.spins_per_day,
+      profit: averages?.profit_per_day,
+      expectedProfit: averages?.ev_profit_per_day,
+    },
+    {
+      label: t('dashboard.per_hour'),
+      spins: averages?.spins_per_hour,
+      profit: averages?.profit_per_hour,
+      expectedProfit: averages?.ev_profit_per_hour,
+    },
+  ]
+
   const totalProfit = stats.total_profit || 0
   const evProfit = stats.total_ev_profit || 0
   const luckProfit = stats.luck_profit || 0
@@ -70,9 +86,38 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="page-title">{t('dashboard.title')}</h1>
-        <p className="page-subtitle">{t('dashboard.subtitle')}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="page-title">{t('dashboard.title')}</h1>
+          <p className="page-subtitle">{t('dashboard.subtitle')}</p>
+        </div>
+        <LoadingOverlay loading={isLoading}>
+          <dl aria-label={t('dashboard.averages')} className="flex flex-wrap gap-y-2 sm:divide-x sm:divide-dark-200">
+            {activityRows.map(({ label, spins, profit, expectedProfit }) => (
+              <div key={label} className="pr-5 last:pr-0 sm:pl-5 sm:first:pl-0">
+                <dt className="stat-label">{label}</dt>
+                <dd className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm">
+                  <span className="font-mono text-base font-semibold text-gray-100">
+                    {spins?.toLocaleString(undefined, { maximumFractionDigits: 1 }) ?? '—'}
+                  </span>
+                  <span className="text-gray-400">{t('dashboard.spins')}</span>
+                  <span aria-hidden="true" className="text-gray-600">·</span>
+                  <span title={t('dashboard.net_profit')} className={clsx(
+                    'whitespace-nowrap',
+                    typeof profit !== 'number' ? 'text-gray-500' : profit >= 0 ? 'text-profit-positive' : 'text-profit-negative',
+                  )}>
+                    <span className="text-xs">{t('dashboard.net_short')}</span>{' '}
+                    <span className="font-mono text-base font-semibold">{formatProfit(profit)}</span>
+                  </span>
+                  <span className="whitespace-nowrap text-yellow-500" title={t('dashboard.ev_profit_hint')}>
+                    <span className="text-xs">{t('dashboard.ev_short')}</span>{' '}
+                    <span className="font-mono text-base font-semibold">{formatProfit(expectedProfit)}</span>
+                  </span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </LoadingOverlay>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_380px] gap-4 items-stretch">
