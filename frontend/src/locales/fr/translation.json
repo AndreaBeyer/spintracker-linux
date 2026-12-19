@@ -766,7 +766,8 @@
     },
     "about": {
       "title": "À propos",
-      "description": "Application de suivi et d'analyse pour le poker Spin & Go - Développée par Nelfrot",
+      "description": "Suivi et analyse de vos tournois Spin & Go.",
+      "credits": "Application originale développée par Nelfrot. Version Linux développée par Andréa Beyer.",
       "check_updates": "Vérifier les mises à jour"
     },
     "maintenance": {

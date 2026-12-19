@@ -712,7 +712,8 @@
     },
     "about": {
       "title": "About",
-      "description": "Spin & Go tracking and analysis application - Developed by Nelfrot",
+      "description": "Track and analyze your Spin & Go tournaments.",
+      "credits": "Original application developed by Nelfrot. Linux version developed by Andréa Beyer.",
       "check_updates": "Check for updates"
     },
     "maintenance": {

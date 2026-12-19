@@ -339,6 +339,7 @@ export default function Settings() {
           <div className="text-sm text-gray-400">
             <p><span className="text-gray-100">SpinTracker</span> v{appVersion}</p>
             <p>{t('settings.about.description')}</p>
+            <p className="mt-2">{t('settings.about.credits')}</p>
           </div>
           <button onClick={() => void ipcService.checkForUpdates()} className="btn-secondary flex items-center gap-2 text-sm">
             {isChecking ? <Loader className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
