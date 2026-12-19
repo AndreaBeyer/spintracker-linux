@@ -10,6 +10,14 @@ SpinTracker runs natively on Linux. Import your Spin & Go hand histories, review
 
 The x86-64 package was built on Ubuntu 24.04 and tested on Debian 13. It may also work on Ubuntu 24.04 LTS and other recent Debian or Ubuntu derivatives. These configurations have not been tested.
 
+## Linux updates
+
+SpinTracker checks this fork’s latest stable GitHub release at startup. You can also use **Settings → About → Check for updates**. If a manual check fails, SpinTracker opens the [releases page](https://github.com/AndreaBeyer/spintracker-linux/releases) in your default browser. A failed startup check never opens the browser.
+
+The check sends no hand histories or player names. You choose when to download, install and restart. SpinTracker verifies the package signature and version before installation.
+
+If you use the original 1.6.2 release, install the first updater-enabled build manually. See the [Linux update and signing guide](LINUX.md#linux-updates).
+
 ## Playing poker on Linux
 
 SpinTracker needs neither Wine nor Windows. Your choice of setup depends on the poker client you use to play.

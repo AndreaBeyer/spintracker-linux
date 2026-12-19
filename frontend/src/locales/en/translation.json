@@ -359,7 +359,7 @@
     "select_hero": "Select...",
     "hero_detected": "Hero detected",
     "hero_selected_auto": "Player {{name}} was automatically selected.",
-    "update_required": "Update required",
+    "update_available": "Update available",
     "reimport_needed": "Please reimport your hands to enable Hero selection and new statistics.",
     "import_hands": "Import hands",
     "calculating": "Calculating...",
@@ -856,8 +856,16 @@
     "success_rate": "Success rate"
   },
   "update": {
+    "current": "SpinTracker is up to date.",
+    "installing": "Installing…",
+    "errors": {
+      "releases": "Update check failed. The GitHub releases page has opened in your default browser.",
+      "check": "Unable to check for updates. Check your connection or try again later.",
+      "download": "Download or signature verification failed. Try again later.",
+      "install": "Installation failed or was cancelled. Check your permissions and try again."
+    },
     "title": "Update available",
-    "ready": "Version {{version}} is ready to be installed",
+    "ready": "Version {{version}} is available.",
     "changelog": "Changelog",
     "downloading": "Downloading...",
     "restart": "Restart and install",

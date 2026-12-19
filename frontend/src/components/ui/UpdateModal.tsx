@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Download } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -6,16 +5,11 @@ import { useUpdateStore } from '@/stores/updateStore'
 
 export default function UpdateModal() {
   const { t } = useTranslation()
-  const { isAvailable, isDownloading, isDownloaded, version, releaseNotes, progress, error, downloadUpdate, quitAndInstall } =
-    useUpdateStore()
-  const [userClosed, setUserClosed] = useState(false)
-
-  // A new update re-opens the modal after the user dismissed an earlier one.
-  useEffect(() => {
-    if (isAvailable) setUserClosed(false)
-  }, [isAvailable, version])
-
-  if (!(isAvailable || isDownloaded) || userClosed) return null
+  const {
+    isOpen, setOpen, isDownloading, isDownloaded, isInstalling, version, releaseNotes,
+    progress, error, downloadUpdate, quitAndInstall,
+  } = useUpdateStore()
+  if (!isOpen) return null
 
   const primary = 'px-6 py-2.5 bg-primary-500 hover:bg-primary-600 text-onprimary rounded-lg font-semibold transition-colors'
 
@@ -55,19 +49,21 @@ export default function UpdateModal() {
         )}
 
         {error && (
-          <div className="mb-6 p-4 bg-profit-negative/10 border border-profit-negative/20 rounded-lg text-profit-negative text-sm">{error}</div>
+          <div className="mb-6 p-4 bg-profit-negative/10 border border-profit-negative/20 rounded-lg text-profit-negative text-sm">{t(`update.errors.${error}`)}</div>
         )}
 
         <div className="flex gap-3 justify-end">
+          {!isDownloading && !isInstalling && (
+            <button onClick={() => setOpen(false)} className="px-6 py-2.5 bg-dark-200 hover:bg-dark-100 text-gray-100 rounded-lg font-semibold transition-colors">{t('update.later')}</button>
+          )}
           {isDownloaded ? (
-            <button onClick={() => void quitAndInstall()} className={primary}>{t('update.restart')}</button>
+            <button disabled={isInstalling} onClick={() => void quitAndInstall()} className={primary}>
+              {isInstalling ? t('update.installing') : t('update.restart')}
+            </button>
           ) : isDownloading ? (
             <button disabled className="px-6 py-2.5 bg-dark-200 text-gray-400 rounded-lg font-semibold cursor-not-allowed">{t('update.downloading')}</button>
           ) : (
-            <>
-              <button onClick={() => setUserClosed(true)} className="px-6 py-2.5 bg-dark-200 hover:bg-dark-100 text-gray-100 rounded-lg font-semibold transition-colors">{t('update.later')}</button>
-              <button onClick={() => void downloadUpdate()} className={primary}>{t('update.download')}</button>
-            </>
+            <button onClick={() => void downloadUpdate()} className={primary}>{t('update.download')}</button>
           )}
         </div>
       </div>

@@ -6,55 +6,71 @@ interface UpdateState {
   isChecking: boolean
   isDownloading: boolean
   isDownloaded: boolean
+  isInstalling: boolean
+  isOpen: boolean
+  upToDate: boolean
   version: string
   releaseNotes: string
   progress: number
-  error: string | null
+  error: 'check' | 'releases' | 'download' | 'install' | null
   initialize: () => () => void
+  setOpen: (open: boolean) => void
   downloadUpdate: () => Promise<void>
   quitAndInstall: () => Promise<void>
 }
 
-export const useUpdateStore = create<UpdateState>((set) => ({
+const idle = {
   isAvailable: false,
   isChecking: false,
   isDownloading: false,
   isDownloaded: false,
+  isInstalling: false,
+  isOpen: false,
+  upToDate: false,
   version: '',
   releaseNotes: '',
   progress: 0,
   error: null,
+}
 
+export const useUpdateStore = create<UpdateState>((set) => ({
+  ...idle,
+  setOpen: (isOpen) => set({ isOpen }),
   initialize: () =>
     ipcService.onUpdateStatus(({ status, version, releaseNotes, progress, error }) => {
       switch (status) {
         case 'checking':
-          set({ isChecking: true })
+          set({ isChecking: true, upToDate: false, error: null })
           break
         case 'available':
-          set({ isChecking: false, isAvailable: true, version: version ?? '', releaseNotes: releaseNotes ?? '' })
+          set({ ...idle, isOpen: true, isAvailable: true, version: version ?? '', releaseNotes: releaseNotes ?? '' })
           break
         case 'not-available':
-          set({ isChecking: false, isAvailable: false })
+          set({ ...idle, upToDate: true })
           break
         case 'downloading':
           set({ isDownloading: true, progress: progress?.percent ?? 0 })
           break
         case 'downloaded':
-          set({ isDownloading: false, isDownloaded: true, version: version ?? '' })
+          set({ isDownloading: false, isDownloaded: true, version: version ?? '', progress: 100 })
           break
         case 'error':
-          set({ isChecking: false, isDownloading: false, error: error ?? 'Unknown error' })
+          set({
+            isChecking: false, isDownloading: false, isInstalling: false,
+            error: error === 'download' || error === 'install' || error === 'releases' ? error : 'check',
+          })
           break
       }
     }),
 
   downloadUpdate: async () => {
-    set({ error: null })
+    set({ error: null, progress: 0 })
     await ipcService.downloadUpdate()
   },
 
   quitAndInstall: async () => {
-    await ipcService.quitAndInstall()
+    set({ error: null, isInstalling: true })
+    const result = await ipcService.quitAndInstall()
+    if (result?.success === false) set({ error: 'install', isInstalling: false })
   },
 }))

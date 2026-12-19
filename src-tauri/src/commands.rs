@@ -246,6 +246,13 @@ pub async fn app_ready(app: AppHandle) -> Value {
         }
     }
     show_main_window(&app);
+    // Wait for the frontend to subscribe before sending update events.
+    if !cfg!(debug_assertions) {
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(crate::STARTUP_UPDATE_CHECK_DELAY).await;
+            updater::check(app, updater::CheckSource::Startup).await;
+        });
+    }
     json!({ "success": true })
 }
 
@@ -299,7 +306,7 @@ pub fn replayer_get_data(window: WebviewWindow, state: tauri::State<ReplayerStat
 
 #[tauri::command]
 pub async fn check_for_updates(app: AppHandle) {
-    updater::check(app).await;
+    updater::check(app, updater::CheckSource::Manual).await;
 }
 
 #[tauri::command]
@@ -308,7 +315,7 @@ pub async fn download_update(app: AppHandle) {
 }
 
 #[tauri::command]
-pub fn quit_and_install(app: AppHandle) -> Result<(), String> {
+pub async fn quit_and_install(app: AppHandle) -> Result<(), String> {
     updater::install(&app)
 }
 

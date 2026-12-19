@@ -245,14 +245,14 @@ export default function Header() {
 
         {(updates.isAvailable || updates.isDownloaded) && (
           <button
-            onClick={() => void updates.downloadUpdate()}
+            onClick={() => updates.setOpen(true)}
             className="flex h-8 items-center gap-1.5 px-3 bg-primary-500/10 hover:bg-primary-500/20 text-primary-400 rounded-full text-xs font-medium transition-colors border border-primary-500/20"
           >
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary-400 opacity-75" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-primary-500" />
             </span>
-            {t('header.update_required')}
+            {t('header.update_available')}
           </button>
         )}
 

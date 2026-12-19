@@ -35,7 +35,7 @@ export default function Settings() {
   const refreshAll = useAppStore((s) => s.refreshAll)
   const setHeroName = useFilterStore((s) => s.setHeroName)
   const loadPlayers = usePlayersStore((s) => s.loadPlayers)
-  const isChecking = useUpdateStore((s) => s.isChecking)
+  const updates = useUpdateStore()
 
   const focus = (useLocation().state as { focus?: string } | null)?.focus
 
@@ -341,10 +341,25 @@ export default function Settings() {
             <p>{t('settings.about.description')}</p>
             <p className="mt-2">{t('settings.about.credits')}</p>
           </div>
-          <button onClick={() => void ipcService.checkForUpdates()} className="btn-secondary flex items-center gap-2 text-sm">
-            {isChecking ? <Loader className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-            {isChecking ? t('common.checking') : t('settings.about.check_updates')}
-          </button>
+          <div className="flex flex-wrap items-center gap-3" aria-live="polite">
+            <button
+              onClick={() => void ipcService.checkForUpdates()}
+              disabled={updates.isChecking || updates.isDownloading || updates.isDownloaded}
+              className="btn-secondary flex items-center gap-2 text-sm disabled:opacity-60"
+            >
+              {updates.isChecking ? <Loader className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+              {updates.isChecking ? t('common.checking') : t('settings.about.check_updates')}
+            </button>
+            {updates.upToDate && <span className="text-sm text-primary-400">{t('update.current')}</span>}
+            {(updates.error === 'check' || updates.error === 'releases') && (
+              <span className="text-sm text-profit-negative">{t(`update.errors.${updates.error}`)}</span>
+            )}
+            {updates.isAvailable && (
+              <button onClick={() => updates.setOpen(true)} className="text-sm text-primary-400 hover:underline">
+                {t('update.title')} · {updates.version}
+              </button>
+            )}
+          </div>
         </div>
       </Card>
 

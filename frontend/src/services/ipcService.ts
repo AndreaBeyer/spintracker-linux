@@ -238,7 +238,7 @@ export const ipcService = {
   // Updates
   checkForUpdates: () => command<void>('check_for_updates'),
   downloadUpdate: () => command<void>('download_update'),
-  quitAndInstall: () => command<void>('quit_and_install'),
+  quitAndInstall: () => command<ApiResult<void> | null>('quit_and_install'),
 
   // Events
   onImportProgress: (callback: (progress: ImportProgress) => void) => subscribe('import-progress', callback),

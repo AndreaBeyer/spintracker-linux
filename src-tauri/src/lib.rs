@@ -92,14 +92,6 @@ pub fn run() {
                     break;
                 }
             });
-
-            // Linux builds are distributed separately; upstream only publishes Windows updates.
-            if !cfg!(debug_assertions) && !cfg!(target_os = "linux") {
-                tauri::async_runtime::spawn(async move {
-                    tokio::time::sleep(STARTUP_UPDATE_CHECK_DELAY).await;
-                    updater::check(handle).await;
-                });
-            }
             Ok(())
         })
         .on_window_event(|window, event| {
