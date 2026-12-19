@@ -20,3 +20,17 @@ export function heroNamesOf(heroName: string | null, aliases: Json[]): string[] 
   }
   return [...names]
 }
+
+interface HeroPlayer {
+  name: string
+  room?: string | null
+}
+
+export function heroRoomOf(heroName: string | null, players: HeroPlayer[], members?: HeroPlayer[]): string | null {
+  if (!heroName) return null
+  if (!members) return players.find((player) => player.name === heroName)?.room ?? null
+
+  // A single logo would misrepresent an alias spanning several rooms.
+  const room = members[0]?.room
+  return room && members.every((player) => player.room === room) ? room : null
+}

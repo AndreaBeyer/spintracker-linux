@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import clsx from 'clsx'
-import { Bell, Check, ChevronDown, Hash, RefreshCw, Search, Trash2, Trophy, Upload, Users, X } from 'lucide-react'
+import { Bell, Check, ChevronDown, Hash, RefreshCw, Search, Trash2, Trophy, Upload, UserRound, Users, X } from 'lucide-react'
 import RoomLogo from '@/components/common/RoomLogo'
 import AutoImportIndicator from './AutoImportIndicator'
 import HudSwitch from './HudSwitch'
@@ -14,6 +14,7 @@ import { useNotificationStore } from '@/stores/notificationStore'
 import { useProgressStore } from '@/stores/progressStore'
 import { useUpdateStore } from '@/stores/updateStore'
 import { formatCurrency, formatDate } from '@/utils/formatters'
+import { heroRoomOf } from '@/utils/heroNames'
 import { displayPlayerName } from '@/utils/playerName'
 
 const RECENT_SESSIONS_SHOWN = 5
@@ -69,6 +70,12 @@ export default function Header() {
     setCustomFrom(customDateOnly(filters.customDateFrom))
     setCustomTo(customDateOnly(filters.customDateTo))
   }, [filters.customDateFrom, filters.customDateTo])
+
+  const heroAlias = filters.aliases.find((alias) => alias.name === filters.heroName)
+  const heroRoom = useMemo(
+    () => heroRoomOf(filters.heroName, players, heroAlias?.players),
+    [filters.heroName, players, heroAlias],
+  )
 
   const needle = searchTerm.toLowerCase()
   const filteredPlayers = useMemo(() => players.filter((p) => p.name.toLowerCase().includes(needle)), [players, needle])
@@ -161,8 +168,11 @@ export default function Header() {
               className="flex items-center gap-2 rounded-full border border-dark-200 bg-dark-400 py-1 pl-1 pr-2.5 hover:border-dark-100 transition-colors"
               onClick={() => setHeroOpen(!heroOpen)}
             >
-              <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-dark-300 font-semibold text-primary-500">
-                {(filters.heroName || '?').charAt(0).toUpperCase()}
+              <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-dark-300 text-primary-500">
+                <RoomLogo
+                  room={heroRoom}
+                  fallback={heroAlias ? <Users className="h-4 w-4" /> : <UserRound className="h-4 w-4" />}
+                />
               </span>
               <span className="text-gray-500">{t('common.hero')}</span>
               <b className="max-w-[160px] truncate font-medium text-gray-200">{filters.heroName ? displayPlayerName(filters.heroName) : t('header.select_hero')}</b>

@@ -14,14 +14,15 @@ function findRoom(room: string) {
   return ROOMS.find((r) => r.match.some((m) => (m.length === 1 ? key === m : key.includes(m))))
 }
 
-export default function RoomLogo({ room }: { room?: string | null }) {
-  if (!room) return <div className="w-6 h-6" />
-  const found = findRoom(room)
+export default function RoomLogo({ room, fallback }: { room?: string | null; fallback?: React.ReactNode }) {
+  const found = room ? findRoom(room) : undefined
+  if (!found && fallback) return <>{fallback}</>
+  if (!room) return <span className="w-6 h-6" />
   const name = found?.name ?? room
 
   return (
-    <div className="w-6 h-6 flex items-center justify-center" title={name}>
+    <span className="w-6 h-6 flex items-center justify-center" title={name}>
       {found && <img src={found.logo} alt={name} className="w-full h-full object-contain" />}
-    </div>
+    </span>
   )
 }
