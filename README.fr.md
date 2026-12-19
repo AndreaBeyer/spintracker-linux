@@ -1,5 +1,7 @@
 # <img src=".github/spintracker-linux.png" width="56" height="56" align="middle" alt=""> SpinTracker pour Linux
 
+SpinTracker pour Linux est un fork indépendant de [SpinTracker pour Windows](https://github.com/florentvdry/spintracker).
+
 [English](README.md) · **Français**
 
 SpinTracker fonctionne nativement sous Linux. Importez vos historiques de Spin & Go, analysez vos résultats et rejouez vos mains après chaque session. **Le HUD en temps réel est disponible uniquement sous Windows.**
