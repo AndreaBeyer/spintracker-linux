@@ -1,3 +1,10 @@
+export type ChartMode = 'chips' | 'euro'
+
+// Euro results belong to whole tournaments, regardless of the seat used in the chips view.
+export function chartPosition(mode: ChartMode, chipPosition: string): string {
+  return mode === 'euro' ? 'all' : chipPosition
+}
+
 export type ChartLineKey = 'chipsWon' | 'netExpected' | 'wonWithShowdown' | 'wonWithoutShowdown' | 'euroProfit' | 'euroEvProfit'
 
 export const CHART_LINE_KEYS: ChartLineKey[] = ['chipsWon', 'netExpected', 'wonWithShowdown', 'wonWithoutShowdown', 'euroProfit', 'euroEvProfit']

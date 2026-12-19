@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { perTournament, type ChartPoint } from './chartPoints'
+import { chartPosition, perTournament, type ChartPoint } from './chartPoints'
 
 /** A cumulative point where every line holds the same value, enough to follow the sums. */
 const point = (tournament: number, cumulative: number, label = `t${tournament}`): ChartPoint => ({
@@ -39,4 +39,10 @@ describe('perTournament', () => {
   it('returns nothing for no points', () => {
     expect(perTournament([])).toEqual([])
   })
+})
+
+it('uses all positions for euros and keeps the selected seat for chips', () => {
+  expect(chartPosition('euro', 'HU_BB')).toBe('all')
+  expect(chartPosition('chips', 'HU_BB')).toBe('HU_BB')
+  expect(chartPosition('chips', 'all')).toBe('all')
 })

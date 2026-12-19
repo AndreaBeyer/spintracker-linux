@@ -8,6 +8,6 @@ The app runs natively without Wine. It supports hand history imports, statistics
 
 The dashboard shows average spins, net profit and EV profit per day played and per hour of session time for the selected filters. Concurrent tables count once toward play time. Gaps longer than two hours separate sessions.
 
-The dashboard’s euro chart compares cumulative net profit and EV profit by date or tournament. Click either legend entry to hide or show its line.
+The dashboard’s euro chart compares cumulative net profit and EV profit by date or tournament across all positions. The position filter applies only to the chips chart. Click either legend entry to hide or show its line.
 
 Automatic import includes all subfolders of each watched folder for Winamax and Unibet text histories and Betclic ZIP exports.

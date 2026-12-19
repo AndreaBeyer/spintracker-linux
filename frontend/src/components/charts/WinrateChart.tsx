@@ -8,13 +8,12 @@ import { ipcService, type Json } from '@/services/ipcService'
 import { useAppStore } from '@/stores/appStore'
 import { useChartPrefsStore } from '@/stores/chartPrefsStore'
 import { buyInParam, currentDateRange, useFilterStore } from '@/stores/filterStore'
-import { perTournament, type ChartLineKey, type ChartPoint } from '@/utils/chartPoints'
+import { chartPosition, perTournament, type ChartMode, type ChartLineKey, type ChartPoint } from '@/utils/chartPoints'
 import { logError } from '@/utils/log'
 import LoadingOverlay from '@/components/ui/LoadingOverlay'
 import ChartSettingsMenu from './ChartSettingsMenu'
 import PositionStat from './PositionStat'
 
-type ChartMode = 'chips' | 'euro'
 type LineKey = ChartLineKey
 
 const LINE_COLORS: Record<LineKey, string> = {
@@ -75,10 +74,11 @@ export default function WinrateChart() {
   const containerRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const dragOffset = useRef({ x: 0, y: 0 })
-  const [position, setPosition] = useState<string>('all')
+  const [chipPosition, setChipPosition] = useState('all')
   const [dragging, setDragging] = useState(false)
   const [boxPosition, setBoxPosition] = useState(STATS_BOX_START)
   const [chartMode, setChartMode] = useState<ChartMode>('chips')
+  const position = chartPosition(chartMode, chipPosition)
   const [isLoading, setIsLoading] = useState(true)
   const [data, setData] = useState<ChartPoint[]>([])
   const xAxis = useChartPrefsStore((s) => s.xAxis)
@@ -261,11 +261,13 @@ export default function WinrateChart() {
             {modeButton('chips', 'CEV (Chips)')}
             {modeButton('euro', 'Euros (€)')}
           </div>
-          <select value={position} onChange={(e) => setPosition(e.target.value)} className="select w-44">
-            {POSITIONS.map((pos) => (
-              <option key={pos} value={pos}>{t(`charts.positions.${pos}`)}</option>
-            ))}
-          </select>
+          {chartMode === 'chips' && (
+            <select value={position} onChange={(e) => setChipPosition(e.target.value)} className="select w-44">
+              {POSITIONS.map((pos) => (
+                <option key={pos} value={pos}>{t(`charts.positions.${pos}`)}</option>
+              ))}
+            </select>
+          )}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-3">
           {legendKeys.map((key) => (
