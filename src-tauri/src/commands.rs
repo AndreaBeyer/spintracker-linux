@@ -58,6 +58,7 @@ pub async fn clean_betclic_zips(app: AppHandle, window: WebviewWindow, title: St
     if let Some(denied) = main_window_only(&window) {
         return denied;
     }
+    let _guard = autoimport::archive::JOB.lock().await;
     tauri::async_runtime::spawn_blocking(move || import::clean_betclic_zips(app, title, save_title))
         .await
         .map_err(|err| err.to_string())
@@ -122,6 +123,7 @@ pub async fn set_active_database(app: AppHandle, window: WebviewWindow, id: Valu
     if let Some(denied) = main_window_only(&window) {
         return denied;
     }
+    let _guard = autoimport::archive::JOB.lock().await;
     let id = match &id {
         Value::String(s) => s.clone(),
         other => other.to_string(),
@@ -148,11 +150,24 @@ pub fn auto_import_get(app: AppHandle) -> Value {
 }
 
 #[tauri::command]
-pub fn auto_import_set(app: AppHandle, window: WebviewWindow, enabled: bool, folders: Vec<WatchedFolder>) -> Value {
+pub async fn archive_betclic_now(app: AppHandle, window: WebviewWindow) -> Value {
     if let Some(denied) = main_window_only(&window) {
         return denied;
     }
-    autoimport::set(&app, enabled, folders)
+    tauri::async_runtime::spawn_blocking(move || autoimport::archive::manual(&app)).await.unwrap_or_else(|err| {
+        log::error!("[betclic] archive job failed: {err}");
+        json!({ "error": "unavailable" })
+    })
+}
+
+#[tauri::command]
+pub fn auto_import_set(
+    app: AppHandle, window: WebviewWindow, enabled: bool, folders: Vec<WatchedFolder>, archive_folder: String, archive_auto: bool,
+) -> Value {
+    if let Some(denied) = main_window_only(&window) {
+        return denied;
+    }
+    autoimport::set(&app, enabled, folders, archive_folder, archive_auto)
 }
 
 #[tauri::command]

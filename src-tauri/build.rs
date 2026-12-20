@@ -6,6 +6,7 @@ const COMMANDS: &[&str] = &[
     "check_server_status",
     "import_hand_history",
     "clean_betclic_zips",
+    "archive_betclic_now",
     "export_data",
     "save_text_file",
     "delete_all_hands",

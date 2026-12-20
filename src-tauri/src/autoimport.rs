@@ -4,6 +4,8 @@
 //! catches whatever the watcher missed (and what changed while the app was closed). The worker is
 //! paused while the active database is being swapped, then restarted on the new one.
 
+pub mod archive;
+
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -45,6 +47,10 @@ pub struct WatchedFolder {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct DatabaseSettings {
+    #[serde(default)]
+    archive_folder: String,
+    #[serde(default)]
+    archive_auto: bool,
     enabled: bool,
     folders: Vec<WatchedFolder>,
 }
@@ -159,7 +165,7 @@ fn active_settings(app: &AppHandle) -> Option<(String, DatabaseSettings)> {
 /// A database that was never configured imports on its own: the folders found on this computer are
 /// always watched (see [`all_folders`]), so a fresh install works without any setup.
 fn first_run_settings() -> DatabaseSettings {
-    DatabaseSettings { enabled: true, folders: Vec::new() }
+    DatabaseSettings { enabled: true, ..DatabaseSettings::default() }
 }
 
 /// The folders added by hand plus the ones found on this computer, each once.
@@ -223,17 +229,20 @@ fn detect_folders(app: &AppHandle) -> Vec<WatchedFolder> {
 pub fn get(app: &AppHandle) -> Value {
     let state = app.state::<AutoImportState>();
     let status = state.status.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
-    let (enabled, folders) = active_settings(app).map_or((false, Vec::new()), |(_, s)| (s.enabled, s.folders));
+    let settings = active_settings(app).map(|(_, settings)| settings).unwrap_or_default();
     json!({
         "success": true,
-        "enabled": enabled,
-        "folders": folders,
+        "enabled": settings.enabled,
+        "folders": settings.folders,
+        "archiveFolder": settings.archive_folder,
+        "archiveAuto": settings.archive_auto,
         "detected": detect_folders(app),
         "status": status,
     })
 }
 
-pub fn set(app: &AppHandle, enabled: bool, folders: Vec<WatchedFolder>) -> Value {
+pub fn set(app: &AppHandle, enabled: bool, folders: Vec<WatchedFolder>, archive_folder: String, archive_auto: bool) -> Value {
+    let Ok(_guard) = archive::JOB.try_lock() else { return json!({ "success": false, "error": "busy" }) };
     let folders = match validate(folders) {
         Ok(folders) => folders,
         Err(message) => return json!({ "success": false, "message": message }),
@@ -245,7 +254,18 @@ pub fn set(app: &AppHandle, enabled: bool, folders: Vec<WatchedFolder>) -> Value
         return json!({ "success": false, "message": "No active database." });
     };
     let mut config = load_config(app);
-    config.databases.insert(id, DatabaseSettings { enabled, folders });
+    let settings = DatabaseSettings { enabled, folders, archive_folder, archive_auto };
+    if settings.archive_auto && !settings.folders.iter().any(|folder| folder.room == "Betclic") {
+        return json!({ "success": false, "error": "inputMissing" });
+    }
+    let folder_changed = config.databases.get(&id).map(|s| s.archive_folder.as_str()).unwrap_or_default()
+        != settings.archive_folder;
+    if settings.archive_auto || (folder_changed && !settings.archive_folder.is_empty()) || Path::new(&settings.archive_folder).is_dir() {
+        if let Err(error) = archive::validate_settings(app, &settings) {
+            return json!({ "success": false, "error": error });
+        }
+    }
+    config.databases.insert(id, settings);
     if let Err(message) = save_config(app, &config) {
         return json!({ "success": false, "message": message });
     }
@@ -287,6 +307,11 @@ fn changed_history_files(event: Event) -> Vec<PathBuf> {
     event.paths.into_iter().filter(|p| is_history_file(p) || is_zip(p)).collect()
 }
 
+fn stamp(path: &Path) -> Option<(u64, std::time::SystemTime)> {
+    let metadata = path.metadata().ok()?;
+    Some((metadata.len(), metadata.modified().ok()?))
+}
+
 struct Worker {
     app: AppHandle,
     tx: Sender<Msg>,
@@ -295,6 +320,8 @@ struct Worker {
     watcher: Option<RecommendedWatcher>,
     folders: Vec<PathBuf>,
     zip_folders: Vec<PathBuf>,
+    archive_auto: bool,
+    attempted: HashMap<PathBuf, (u64, std::time::SystemTime)>,
     paused: bool,
     /// Settings still have to be applied (the backend was not ready yet, or a reload was asked).
     reload_due: bool,
@@ -316,6 +343,8 @@ impl Worker {
             watcher: None,
             folders: Vec::new(),
             zip_folders: Vec::new(),
+            archive_auto: false,
+            attempted: HashMap::new(),
             paused: false,
             reload_due: true,
             pending: HashMap::new(),
@@ -376,6 +405,8 @@ impl Worker {
         self.pending.clear();
         self.folders.clear();
         self.zip_folders.clear();
+        self.archive_auto = settings.archive_auto;
+        self.attempted.clear();
         for folder in all_folders(&settings.folders, detect_folders(&self.app)) {
             let path = PathBuf::from(folder.path);
             if path.is_dir() {
@@ -439,6 +470,12 @@ impl Worker {
         let histories = self.folders.iter().flat_map(|folder| list_import_files(folder, is_history_file));
         let archives = self.zip_folders.iter().flat_map(|folder| list_import_files(folder, is_zip));
         for path in histories.chain(archives) {
+            if self.archive_auto && is_zip(&path) {
+                if stamp(&path).map_or(true, |value| self.attempted.get(&path) != Some(&value)) {
+                    changed.push(path);
+                }
+                continue;
+            }
             match backend.importer().needs_live_import(&path) {
                 Ok(true) => changed.push(path),
                 Ok(false) => {}
@@ -481,12 +518,18 @@ impl Worker {
     }
 
     fn flush_quiet_files(&mut self) {
-        let due: Vec<PathBuf> =
+        let mut due: Vec<PathBuf> =
             self.pending.iter().filter(|(_, last)| last.elapsed() >= DEBOUNCE).map(|(path, _)| path.clone()).collect();
         if due.is_empty() {
             return;
         }
         let Some(backend) = self.app.state::<BackendState>().ready() else { return };
+        let _guard = if due.iter().any(|p| is_zip(p)) {
+            let Ok(guard) = archive::JOB.try_lock() else { return };
+            Some(guard)
+        } else {
+            None
+        };
         for path in &due {
             self.pending.remove(path);
         }
@@ -494,6 +537,27 @@ impl Worker {
         self.set_status(State::Importing, None);
         let (mut hands, mut files) = (0usize, 0usize);
         let mut failure = None;
+        // A setting can change between the event and the reload message.
+        let current = due.iter().any(|path| is_zip(path)).then(|| active_settings(&self.app)).flatten();
+        if self.archive_auto || current.as_ref().is_some_and(|(_, settings)| settings.archive_auto) {
+            let archives: Vec<_> = due.iter().filter(|p| is_zip(p) && p.is_file()).cloned().collect();
+            due.retain(|p| !is_zip(p));
+            if !archives.is_empty() {
+                for path in &archives {
+                    if let Some(value) = stamp(path) {
+                        self.attempted.insert(path.clone(), value);
+                    }
+                }
+                if let Some((_, settings)) = current {
+                    if settings.enabled && settings.archive_auto {
+                        if let Err(error) = archive::run(&self.app, &settings, Some(archives)) {
+                            let _ = self.app.emit("betclic-archive-finished", json!({ "error": error }));
+                        }
+                    }
+                }
+                self.attempted.retain(|path, _| path.exists());
+            }
+        }
         for path in due {
             if !path.is_file() {
                 continue;

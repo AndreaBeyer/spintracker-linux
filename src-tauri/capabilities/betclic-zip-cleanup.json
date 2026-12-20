@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "betclic-zip-cleanup",
-  "description": "Allow only the main window to open Betclic ZIP cleanup dialogs",
+  "description": "Allow only the main window to clean and archive Betclic ZIPs",
   "windows": ["main"],
-  "permissions": ["allow-clean-betclic-zips"]
+  "permissions": ["allow-clean-betclic-zips", "allow-archive-betclic-now"]
 }

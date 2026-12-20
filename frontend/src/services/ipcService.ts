@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import type { ExportBucket, ExportFilter } from '@/utils/exportFilter'
+import { normalizeArchiveResult, type ArchiveProgress, type ArchiveResult } from './archiveResult'
 import { normalizeCleanZipResult } from './cleanZipResult'
 export type { CleanZipReport } from './cleanZipResult'
 
@@ -203,7 +204,12 @@ export const ipcService = {
     normalizeCleanZipResult(await command<unknown>('clean_betclic_zips', { title, saveTitle })),
   importHandHistory: () => command<ApiResult>('import_hand_history'),
   getAutoImport: () => command<ApiResult>('auto_import_get'),
-  setAutoImport: (enabled: boolean, folders: AutoImportFolder[]) => command<ApiResult>('auto_import_set', { enabled, folders }),
+  setAutoImport: (enabled: boolean, folders: AutoImportFolder[], archiveFolder: string, archiveAuto: boolean) =>
+    command<ApiResult>('auto_import_set', { enabled, folders, archiveFolder, archiveAuto }),
+  archiveBetclicNow: async () => normalizeArchiveResult(await command<unknown>('archive_betclic_now')),
+  onArchiveProgress: (callback: (progress: ArchiveProgress) => void) => subscribe('betclic-archive-progress', callback),
+  onArchiveFinished: (callback: (result: ArchiveResult) => void) =>
+    subscribe<unknown>('betclic-archive-finished', raw => callback(normalizeArchiveResult(raw))),
   getHudCatalog: () => backend<{ stats: { section: string; label: string; id: string; fixedSeat: boolean; name?: string; ready?: boolean }[] }>('GET', '/hud/catalog'),
 
   // Custom stats (definitions are the JSON of views/CustomStats/customStatModel.ts)

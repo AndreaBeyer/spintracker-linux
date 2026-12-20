@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Layout from '@/components/layout/Layout'
 import ErrorBoundary from '@/components/ui/ErrorBoundary'
 import NotificationContainer from '@/components/ui/NotificationContainer'
+import BetclicArchiveStatus from '@/components/ui/BetclicArchiveStatus'
 import ProgressModal from '@/components/ui/ProgressModal'
 import StartupNotice from '@/components/ui/StartupNotice'
 import UpdateModal from '@/components/ui/UpdateModal'
@@ -73,6 +74,7 @@ export default function App() {
       </Layout>
       <NotificationContainer />
       <ProgressModal />
+      <BetclicArchiveStatus />
       <UpdateModal />
     </>
   )

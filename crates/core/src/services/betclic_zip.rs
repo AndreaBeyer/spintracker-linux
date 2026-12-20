@@ -3,6 +3,9 @@ use std::collections::{BTreeSet, HashMap};
 use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
 
+mod daily;
+pub use daily::{archive_source, ArchiveFailure, ArchiveReport};
+
 use super::importer::{decode_history, sniff};
 use crate::parsers::get_parser;
 use crate::{Error, Result};
@@ -11,7 +14,7 @@ const MAX_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_ENTRIES: usize = 4096;
 
 /// Read entries in memory so archive paths never reach the filesystem.
-pub(super) fn visit_entries(path: &Path, mut visit: impl FnMut(String) -> Result<()>) -> Result<()> {
+pub(super) fn visit_entries(path: &Path, visit: impl FnMut(String) -> Result<()>) -> Result<()> {
     if !path.is_file() || !path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("zip")) {
         return Err(Error::Message("Expected a ZIP file".into()));
     }
@@ -19,8 +22,12 @@ pub(super) fn visit_entries(path: &Path, mut visit: impl FnMut(String) -> Result
     if file.metadata()?.len() > MAX_BYTES {
         return Err(Error::Message("Betclic ZIP exceeds 256 MiB".into()));
     }
+    read_entries(file, false, visit)
+}
+
+fn read_entries(reader: impl Read + std::io::Seek, strict: bool, mut visit: impl FnMut(String) -> Result<()>) -> Result<()> {
     let zip_error = |err: zip::result::ZipError| Error::Message(format!("Invalid Betclic ZIP: {err}"));
-    let mut archive = zip::ZipArchive::new(file).map_err(zip_error)?;
+    let mut archive = zip::ZipArchive::new(reader).map_err(zip_error)?;
     if archive.len() > MAX_ENTRIES {
         return Err(Error::Message("Too many entries in Betclic ZIP".into()));
     }
@@ -28,10 +35,18 @@ pub(super) fn visit_entries(path: &Path, mut visit: impl FnMut(String) -> Result
     let mut found = false;
     for index in 0..archive.len() {
         let entry = archive.by_index(index).map_err(zip_error)?;
-        let Some(name) = entry.enclosed_name() else { continue };
+        if entry.is_dir() {
+            continue;
+        }
+        let unsupported = || Error::Message("Unrecognized ZIP entry, keeping original".into());
+        let Some(name) = entry.enclosed_name() else {
+            if strict { return Err(unsupported()); }
+            continue;
+        };
         if !entry.is_file() || !name.extension().is_some_and(|ext| {
             ext.eq_ignore_ascii_case("txt") || ext.eq_ignore_ascii_case("xml")
         }) {
+            if strict { return Err(unsupported()); }
             continue;
         }
         let mut bytes = Vec::new();
@@ -42,6 +57,8 @@ pub(super) fn visit_entries(path: &Path, mut visit: impl FnMut(String) -> Result
         if get_parser(&sniff(&text)).is_some_and(|parser| parser.room_name() == "Betclic") {
             found = true;
             visit(text)?;
+        } else if strict {
+            return Err(unsupported());
         }
     }
     if !found {
@@ -158,23 +175,27 @@ pub fn clean(paths: &[PathBuf]) -> Result<(Vec<u8>, CleanReport)> {
     if histories.hands.is_empty() {
         return Err(Error::Message("No Betclic hands selected".into()));
     }
-    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    zip.start_file("Betclic_HandsExport.txt", zip::write::SimpleFileOptions::default())
-        .map_err(|err| Error::Message(err.to_string()))?;
-    for (index, hand) in histories.hands.iter().enumerate() {
-        if index > 0 {
-            zip.write_all(DIVIDER.as_bytes())?;
-        }
-        zip.write_all(hand.as_bytes())?;
-    }
-    zip.write_all(b"\n")?;
-    let bytes = zip.finish().map_err(|err| Error::Message(err.to_string()))?.into_inner();
+    let bytes = encode(&histories.hands)?;
     Ok((bytes, CleanReport {
         kept: histories.hands.len(),
         removed: histories.removed,
         conflicts: histories.conflicts.into_iter().collect(),
         invalid_ids: histories.invalid_ids,
     }))
+}
+
+fn encode(hands: &[String]) -> Result<Vec<u8>> {
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    zip.start_file("Betclic_HandsExport.txt", zip::write::SimpleFileOptions::default())
+        .map_err(|err| Error::Message(err.to_string()))?;
+    for (index, hand) in hands.iter().enumerate() {
+        if index > 0 {
+            zip.write_all(DIVIDER.as_bytes())?;
+        }
+        zip.write_all(hand.as_bytes())?;
+    }
+    zip.write_all(b"\n")?;
+    Ok(zip.finish().map_err(|err| Error::Message(err.to_string()))?.into_inner())
 }
 
 #[cfg(test)]

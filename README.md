@@ -73,6 +73,14 @@ In **Automatic import**, enable **Import hands automatically** and use **Choose 
 | Betclic | Save each exported ZIP archive in the watched folder without extracting it. |
 | Unibet | Use the automatic text exports, usually in `Documents\Unibet Poker\History\Exports\Automatic` on Windows. With WinBoat, copy them to the shared folder if needed. |
 
+### Daily Betclic archives on Linux
+
+In **Settings → Automatic import → Betclic**, keep your incoming export folders and choose a separate **Daily archive folder** outside all watched directories. **Clean now** scans those incoming folders recursively, even with automatic import off. To process incoming ZIPs and catch up after startup, enable both automatic import and **Clean and archive Betclic ZIPs automatically**. The second option defaults to off. With it off, normal automatic import keeps its original behavior.
+
+Each day gets one `YYYY/MM/DD/Betclic.zip`, using the date printed in the hand header. SpinTracker merges by Hand ID, checks the temporary ZIP before replacing the daily file, then imports missing hands in a transaction. The report separates duplicates in the archives from hands already in the database. Only a fully verified, unchanged source is sent to the Linux trash using `gio trash`. There is no permanent deletion fallback.
+
+Invalid dates or IDs, conflicting histories, unexpected files, incomplete imports and trash failures leave the original in place. Check the reported files and run **Clean now** again. Completed days and confirmed database rows are reused. The archive icon beside Import remains a separate file-only tool.
+
 ## Reviewing results
 
 In the **Hero** menu, select your player names across rooms to see their combined results. Click a name again to remove it. SpinTracker remembers the selection locally without changing saved aliases or hand histories. Only select your own accounts.

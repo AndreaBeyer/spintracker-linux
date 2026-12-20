@@ -385,6 +385,14 @@ impl Importer {
     }
 
     /// Parses one hand and computes everything stored with it. `None` when the text holds no hand.
+    pub(super) fn prepare_betclic(&self, blocks: &[String]) -> Result<Vec<ImportedHand>> {
+        let summaries = Summaries::new();
+        blocks.par_iter().map(|block| {
+            self.process_block(&crate::parsers::BetclicParser, block, &summaries, None, true)
+                .ok_or_else(|| Error::Message("Cannot parse Betclic hand".into()))
+        }).collect()
+    }
+
     fn process_block(
         &self,
         parser: &dyn HandParser,

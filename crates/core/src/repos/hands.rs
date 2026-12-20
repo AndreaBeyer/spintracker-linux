@@ -23,8 +23,14 @@ pub fn insert_batch(conn: &mut Connection, items: &[ImportedHand]) -> Result<usi
         return Ok(0);
     }
     let tx = conn.transaction()?;
+    let inserted = write_batch(&tx, items)?;
+    tx.commit()?;
+    Ok(inserted)
+}
+
+fn write_batch(tx: &Connection, items: &[ImportedHand]) -> Result<usize> {
     let mut inserted = 0;
-    let custom = custom_stats::load_all(&tx)?;
+    let custom = custom_stats::load_all(tx)?;
     {
         let mut hand_stmt = tx.prepare_cached(
             "INSERT OR REPLACE INTO hands (
@@ -113,7 +119,7 @@ pub fn insert_batch(conn: &mut Connection, items: &[ImportedHand]) -> Result<usi
             for p in h.players.iter().filter(|p| !p.name.is_empty()) {
                 insert_player(&mut player_stmt, id, p, &item.analytics)?;
             }
-            store::save_hand_flags(&tx, id, &item.flags)?;
+            store::save_hand_flags(tx, id, &item.flags)?;
             if !custom.is_empty() {
                 let seats: Vec<_> = item
                     .flags
@@ -125,11 +131,10 @@ pub fn insert_batch(conn: &mut Connection, items: &[ImportedHand]) -> Result<usi
                     .collect();
                 let streets = [h.preflop_action.as_str(), h.flop_action.as_str(), h.turn_action.as_str(), h.river_action.as_str()];
                 let hits = custom_stats::evaluate_hand(&custom, streets, h.blinds.as_deref().unwrap_or(""), h.player_count, &seats);
-                custom_stats::save_hits(&tx, id, &hits)?;
+                custom_stats::save_hits(tx, id, &hits)?;
             }
         }
     }
-    tx.commit()?;
     Ok(inserted)
 }
 
@@ -218,4 +223,63 @@ pub fn delete_all(conn: &mut Connection) -> Result<()> {
     }
     tx.commit()?;
     Ok(())
+}
+
+/// Check both the storage key and legacy rows keyed differently. The immediate
+/// transaction prevents a concurrent writer slipping between lookup and insert.
+pub(crate) fn insert_archived(conn: &mut Connection, mut items: Vec<ImportedHand>) -> Result<usize> {
+    use std::collections::HashMap;
+    use crate::Error;
+    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let mut pending = HashMap::new();
+    for item in &items {
+        let id = item.hand.id.as_deref().ok_or_else(|| Error::Message("Missing Betclic ID".into()))?;
+        pending.insert(id, &item.hand);
+    }
+    let ids = serde_json::to_string(&pending.keys().collect::<Vec<_>>())?;
+    {
+        let mut stmt = tx.prepare(
+            "SELECT id, room, hand_id, result, (SELECT COUNT(*) FROM player_hands WHERE hand_id = hands.id) FROM hands
+             WHERE id IN (SELECT value FROM json_each(?1))
+                OR (room GLOB 'Betclic*' AND hand_id IN (SELECT value FROM json_each(?1)))",
+        )?;
+        let mut rows = stmt.query([&ids])?;
+        while let Some(row) = rows.next()? {
+            let storage: String = row.get(0)?;
+            let room: String = row.get(1)?;
+            let id: String = row.get(2)?;
+            let result: String = row.get(3)?;
+            let Some(hand) = pending.remove(id.as_str()) else {
+                return Err(Error::Message(format!("Ambiguous stored hand {storage}")));
+            };
+            if pending.contains_key(storage.as_str()) || hand.room.as_deref() != Some(&room)
+                || row.get::<_, usize>(4)? != hand.players.len()
+                || result.trim().trim_start_matches('-').trim_start().replace("\r\n", "\n") != hand.result.trim()
+            {
+                return Err(Error::Message(format!("Stored history differs for {id}")));
+            }
+        }
+    }
+    let missing: std::collections::HashSet<String> = pending.keys().map(|id| id.to_string()).collect();
+    items.retain(|item| item.hand.id.as_ref().is_some_and(|id| missing.contains(id)));
+    let inserted = write_batch(&tx, &items)?;
+    if inserted != missing.len() {
+        return Err(Error::Message("Incomplete Betclic import".into()));
+    }
+    if inserted > 0 {
+        let mut verify = tx.prepare(
+            "SELECT COUNT(*) FROM player_hands ph JOIN hands h ON h.id = ph.hand_id
+             WHERE h.id = ?1 AND h.hand_id = ?1 AND h.room = ?2 AND h.result = ?3",
+        )?;
+        for item in &items {
+            let hand = &item.hand;
+            let stored: usize = verify.query_row(params![hand.id, hand.room, hand.result], |row| row.get(0))?;
+            if stored != hand.players.len() {
+                return Err(Error::Message("Partial Betclic hand write".into()));
+            }
+        }
+        super::players::update_player_stats(&tx)?;
+    }
+    tx.commit()?;
+    Ok(inserted)
 }

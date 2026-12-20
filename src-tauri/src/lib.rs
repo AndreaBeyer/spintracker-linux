@@ -110,6 +110,7 @@ pub fn run() {
             commands::check_server_status,
             commands::import_hand_history,
             commands::clean_betclic_zips,
+            commands::archive_betclic_now,
             commands::export_data,
             commands::save_text_file,
             commands::delete_all_hands,

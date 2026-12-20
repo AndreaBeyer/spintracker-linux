@@ -11,21 +11,28 @@ const WATCHABLE_ROOMS = ['Winamax', 'Unibet', 'Betclic'] as const
 export default function AutoImportCard() {
   const { t } = useTranslation()
   const notify = useNotificationStore()
-  const { enabled, folders, detected, status, loaded, load, save } = useAutoImportStore()
-  const [busy, setBusy] = useState(false)
+  const { enabled, folders, detected, status, loaded, load, save, archiveFolder, archiveAuto, archiveProgress, cleanNow } = useAutoImportStore()
+  const [saving, setBusy] = useState(false)
+  const busy = saving || !!archiveProgress
 
   useEffect(() => {
     void load()
   }, [load])
 
-  const persist = async (nextEnabled: boolean, nextFolders: AutoImportFolder[]) => {
+  const persist = async (nextEnabled: boolean, nextFolders: AutoImportFolder[], destination = archiveFolder,
+    automatic = archiveAuto && nextFolders.some(folder => folder.room === 'Betclic')) => {
     setBusy(true)
     try {
-      const error = await save(nextEnabled, nextFolders)
-      if (error) notify.addNotification({ type: 'error', title: t('common.error'), message: error })
+      const error = await save(nextEnabled, nextFolders, destination, automatic)
+      if (error) notify.addNotification({ type: 'error', title: t('common.error'), message: t(`betclicArchive.${error}`) })
     } finally {
       setBusy(false)
     }
+  }
+
+  const chooseArchive = async () => {
+    const path = await ipcService.pickAutoImportFolder()
+    if (path) await persist(enabled, folders, path)
   }
 
   const addFolder = async (room: string) => {
@@ -57,19 +64,47 @@ export default function AutoImportCard() {
           <div key={room} className="border-t border-dark-200 pt-3">
             <div className="flex items-center justify-between">
               <p className="text-sm font-medium text-gray-200">{room}</p>
-              <button className="btn-secondary flex items-center gap-2" disabled={busy} onClick={() => void addFolder(room)}>
-                <FolderOpen className="w-4 h-4" />
-                {t('auto_import.choose_folder')}
-              </button>
+              <div className="flex flex-wrap gap-2">
+                {room === 'Betclic' && (
+                  <button className="btn-secondary" disabled={!loaded || busy} onClick={() => void cleanNow()}>
+                    {t('betclicArchive.cleanNow')}
+                  </button>
+                )}
+                <button className="btn-secondary flex items-center gap-2" disabled={!loaded || busy} onClick={() => void addFolder(room)}>
+                  <FolderOpen className="w-4 h-4" />
+                  {t('auto_import.choose_folder')}
+                </button>
+              </div>
             </div>
             {added.filter((f) => f.room === room).map((folder) => (
               <div key={folder.path} className="mt-2 flex items-center gap-2 text-sm text-gray-300">
                 <span className="flex-1 truncate font-mono text-xs" title={folder.path}>{folder.path}</span>
-                <button className="p-1 text-gray-400 hover:text-profit-negative" title={t('common.delete')} onClick={() => void removeFolder(folder)}>
+                <button disabled={busy} className="p-1 text-gray-400 hover:text-profit-negative" title={t('common.delete')} onClick={() => void removeFolder(folder)}>
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
             ))}
+            {room === 'Betclic' && (
+              <div className="mt-3 space-y-3 rounded-lg bg-dark-300 p-3 text-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-medium text-gray-200">{t('betclicArchive.destination')}</p>
+                    <p className="truncate font-mono text-xs text-gray-400" title={archiveFolder}>
+                      {archiveFolder || t('betclicArchive.unset')}
+                    </p>
+                  </div>
+                  <button className="btn-secondary flex shrink-0 items-center gap-2" disabled={!loaded || busy} onClick={() => void chooseArchive()}>
+                    <FolderOpen className="h-4 w-4" />{t('auto_import.choose_folder')}
+                  </button>
+                </div>
+                <label className="flex items-center justify-between gap-4">
+                  {t('betclicArchive.automatic')}
+                  <input type="checkbox" className="h-4 w-4" checked={archiveAuto} disabled={!loaded || busy}
+                    onChange={event => void persist(enabled, folders, archiveFolder, event.target.checked)} />
+                </label>
+                <p className="text-xs text-gray-400">{t('betclicArchive.hint')}</p>
+              </div>
+            )}
             {room === 'Unibet' && added.every((f) => f.room !== 'Unibet') && detected.every((d) => d.room !== 'Unibet') && (
               <p className="mt-2 text-xs text-gray-500">{t('auto_import.unibet_hint')}</p>
             )}

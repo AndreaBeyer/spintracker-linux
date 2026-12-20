@@ -1,3 +1,4 @@
+import type { ArchiveProgress, ArchiveResult } from '@/services/archiveResult'
 import { create } from 'zustand'
 import { ipcService, type AutoImportFolder, type AutoImportStatus } from '@/services/ipcService'
 import { useAppStore } from './appStore'
@@ -12,9 +13,15 @@ interface AutoImportState {
   folders: AutoImportFolder[]
   detected: AutoImportFolder[]
   status: AutoImportStatus
+  archiveFolder: string
+  archiveAuto: boolean
+  archiveProgress: ArchiveProgress | null
+  archiveResult: ArchiveResult | null
+  cleanNow: () => Promise<void>
+  dismissArchive: () => void
   loaded: boolean
   load: () => Promise<void>
-  save: (enabled: boolean, folders: AutoImportFolder[]) => Promise<string | null>
+  save: (enabled: boolean, folders: AutoImportFolder[], archiveFolder?: string, archiveAuto?: boolean) => Promise<string | null>
   /** Subscribes to the backend events; returns the cleanup function. */
   listen: () => () => void
 }
@@ -25,6 +32,17 @@ export const useAutoImportStore = create<AutoImportState>((set, get) => ({
   detected: [],
   status: IDLE_STATUS,
   loaded: false,
+  archiveFolder: '',
+  archiveAuto: false,
+  archiveProgress: null,
+  archiveResult: null,
+  dismissArchive: () => set({ archiveResult: null }),
+  cleanNow: async () => {
+    if (get().archiveProgress) return
+    set({ archiveProgress: { current: 0, total: 0, file: '' }, archiveResult: null })
+    const archiveResult = await ipcService.archiveBetclicNow()
+    set({ archiveResult, archiveProgress: null })
+  },
 
   load: async () => {
     const result = await ipcService.getAutoImport()
@@ -34,26 +52,32 @@ export const useAutoImportStore = create<AutoImportState>((set, get) => ({
       folders: result.folders,
       detected: result.detected,
       status: result.status,
+      archiveFolder: result.archiveFolder ?? '',
+      archiveAuto: result.archiveAuto ?? false,
       loaded: true,
     })
   },
 
-  save: async (enabled, folders) => {
-    const result = await ipcService.setAutoImport(enabled, folders)
-    if (!result.success) return result.message ?? 'error'
-    set({ enabled, folders })
+  save: async (enabled, folders, archiveFolder = get().archiveFolder, archiveAuto = get().archiveAuto) => {
+    const result = await ipcService.setAutoImport(enabled, folders, archiveFolder, archiveAuto)
+    if (!result.success) return result.error ?? 'unavailable'
+    set({ enabled, folders, archiveFolder, archiveAuto })
     return null
   },
 
   listen: () => {
     void get().load()
     let refreshTimer: ReturnType<typeof setTimeout> | null = null
+    const stopProgress = ipcService.onArchiveProgress(archiveProgress => set({ archiveProgress, archiveResult: null }))
+    const stopFinished = ipcService.onArchiveFinished(archiveResult => set({ archiveResult, archiveProgress: null }))
     const stopStatus = ipcService.onAutoImportStatus((status) => set({ status }))
     const stopHands = ipcService.onHandsImported(() => {
       if (refreshTimer) clearTimeout(refreshTimer)
       refreshTimer = setTimeout(() => void useAppStore.getState().refreshAll(), REFRESH_DEBOUNCE_MS)
     })
     return () => {
+      stopProgress()
+      stopFinished()
       stopStatus()
       stopHands()
       if (refreshTimer) clearTimeout(refreshTimer)
