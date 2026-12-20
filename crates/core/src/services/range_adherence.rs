@@ -480,6 +480,52 @@ pub fn adherence(conn: &Connection, hero: &str, from: Option<&str>, to: Option<&
     }))
 }
 
+/// The hands behind one "without a range" line, newest first. The filters are the same as the
+/// report's, so the list always adds up to the line's count.
+pub fn no_range_hands(
+    conn: &Connection,
+    hero: &str,
+    from: Option<&str>,
+    to: Option<&str>,
+    opponent: Option<&str>,
+    buy_in: Option<f64>,
+    tables: Option<usize>,
+    format: &str,
+    hero_position: &str,
+    line: &str,
+) -> Result<Value> {
+    let games = match tables {
+        Some(bucket @ 1..=SIX_OR_MORE) => Some(selected_game_keys(conn, Some(hero), bucket)?),
+        _ => None,
+    };
+    let mut scope = Scope::new(hero, from, to).and_game_filters(buy_in, games.as_deref())?;
+    if let Some(clause) = opponent_clause(opponent) {
+        scope = scope.and_clause(clause);
+    }
+    scope = scope
+            .and("c.format = @format", "@format", SqlValue::Text(format.to_string()))
+            .and("c.hero_position = @heroPosition", "@heroPosition", SqlValue::Text(hero_position.to_string()))
+            .and("c.line = @line", "@line", SqlValue::Text(line.to_string()))
+            .and_clause("c.status = 'no_range'");
+
+    let mut stmt = conn.prepare(&format!(
+        "SELECT c.hand_id, c.played_at, c.cards, c.hand_class FROM {} WHERE {} ORDER BY c.played_at DESC",
+        scope.table_sql(),
+        scope.where_sql()
+    ))?;
+    let rows = stmt
+        .query_map(&scope.params()[..], |r| {
+            Ok(json!({
+                "handId": r.get::<_, String>(0)?,
+                "playedAt": r.get::<_, Option<String>>(1)?,
+                "cards": r.get::<_, Option<String>>(2)?,
+                "handClass": r.get::<_, String>(3)?,
+            }))
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    Ok(json!({ "hands": rows, "total": rows.len() }))
+}
+
 /// The grid, the stacks the hands were played at and the latest deviations of one range.
 pub fn scenario_detail(conn: &Connection, scenario_id: i64, hero: &str, from: Option<&str>, to: Option<&str>) -> Result<Option<Value>> {
     let head: Option<(i64, String, String, String, String, String, f64)> = conn
@@ -818,5 +864,48 @@ mod tests {
         assert_eq!(summary["hasRanges"], false);
         assert_eq!(summary["compared"], 0);
         assert_eq!(summary["respect"], Value::Null);
+    }
+
+    #[test]
+    fn no_range_hands_lists_only_the_matching_group() {
+        let mut conn = db();
+        range_with(&mut conn, "any", &[("72o", "Check")]);
+        // Two hands on the "btn:fold,sb:call" line (covered by the range) and three on
+        // "btn:raise,sb:fold" (no scenario matches that line).
+        insert_hand(&conn, "h_covered", "7h 2c", "Hero: Checks", "Sb");
+        for id in ["h_none_a", "h_none_b", "h_none_c"] {
+            conn.execute(
+                "INSERT INTO hands (id, room, date_time, blinds, player_count, preflop_action) VALUES (?1, 'Winamax', '2026-11-10 21:00:00', '10/20', 3, 'Btn: Raises 40 to 60\nSb: Folds\nHero: Folds')",
+                [id],
+            )
+            .unwrap();
+            for (name, position, cards) in [("Btn", "BTN", None), ("Sb", "SB", None), ("Hero", "BB", Some("9h 3c"))] {
+                conn.execute(
+                    "INSERT INTO player_hands (hand_id, player_name, position, cards, stack, net_profit) VALUES (?1, ?2, ?3, ?4, 200, 0)",
+                    params![id, name, position, cards],
+                )
+                .unwrap();
+            }
+        }
+        ensure_computed(&mut conn, "Hero").unwrap();
+
+        let summary = adherence(&conn, "Hero", None, None, None, None, None).unwrap();
+        let line = summary["frequentLines"][0].clone();
+        assert_eq!(line["line"], "btn:raise,sb:fold");
+        assert_eq!(line["count"], 3);
+
+        let hands = no_range_hands(&conn, "Hero", None, None, None, None, None, "3max", "BB", "btn:raise,sb:fold").unwrap();
+        assert_eq!(hands["total"], 3, "the list adds up to the line's count");
+        let ids: Vec<&str> = hands["hands"].as_array().unwrap().iter().map(|h| h["handId"].as_str().unwrap()).collect();
+        assert!(ids.contains(&"h_none_a") && ids.contains(&"h_none_b") && ids.contains(&"h_none_c"));
+        assert!(!ids.contains(&"h_covered"), "the covered hand is not in the no-range group");
+
+        // A different line returns nothing.
+        let other = no_range_hands(&conn, "Hero", None, None, None, None, None, "3max", "BB", "btn:fold,sb:call").unwrap();
+        assert_eq!(other["total"], 0);
+
+        // The date filter applies.
+        let filtered = no_range_hands(&conn, "Hero", Some("2026-11-11 00:00:00"), None, None, None, None, "3max", "BB", "btn:raise,sb:fold").unwrap();
+        assert_eq!(filtered["total"], 0, "all hands predate the filter");
     }
 }

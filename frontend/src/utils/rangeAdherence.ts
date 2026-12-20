@@ -36,6 +36,14 @@ export interface FrequentLine {
   count: number
 }
 
+/** A hand behind a "without a range" line, opened in the replayer on click. */
+export interface NoRangeHand {
+  handId: string
+  playedAt: string | null
+  cards: string | null
+  handClass: string
+}
+
 /**
  * Whether the scenario editor can rebuild this line: the hero must hold a seat of the format,
  * every seat of the line must speak before the hero, and every verb must be one the editor

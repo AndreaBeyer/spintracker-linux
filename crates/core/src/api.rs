@@ -619,6 +619,25 @@ impl Backend {
                         r.query_str("simultaneousTables").and_then(|v| v.parse::<usize>().ok()),
                     )?)
                 }
+                ("GET", ["adherence", "no-range-hands"]) => {
+                    let hero = r.query_str("heroName").ok_or_else(|| RangeError::Invalid("heroName is required".into()))?;
+                    range_adherence::ensure_computed(&mut conn, &hero)?;
+                    let format = r.query_str("format").ok_or_else(|| RangeError::Invalid("format is required".into()))?;
+                    let hero_position = r.query_str("heroPosition").ok_or_else(|| RangeError::Invalid("heroPosition is required".into()))?;
+                    let line = r.query_str("line").unwrap_or_default();
+                    Response::data(range_adherence::no_range_hands(
+                        &conn,
+                        &hero,
+                        r.query_str("from").as_deref(),
+                        r.query_str("to").as_deref(),
+                        r.query_str("opponent").as_deref(),
+                        r.query_str("buyIn").and_then(|v| v.parse::<f64>().ok()),
+                        r.query_str("simultaneousTables").and_then(|v| v.parse::<usize>().ok()),
+                        &format,
+                        &hero_position,
+                        &line,
+                    )?)
+                }
                 ("GET", ["adherence", scenario]) => {
                     let hero = r.query_str("heroName").ok_or_else(|| RangeError::Invalid("heroName is required".into()))?;
                     range_adherence::ensure_computed(&mut conn, &hero)?;

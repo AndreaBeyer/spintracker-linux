@@ -178,6 +178,8 @@ export const ipcService = {
     backend('GET', `/ranges/adherence${query({ heroName, from, to, opponent, buyIn, simultaneousTables })}`),
   getRangeAdherenceScenario: (scenarioId: number, heroName: string, from?: string | null, to?: string | null) =>
     backend('GET', `/ranges/adherence/${scenarioId}${query({ heroName, from, to })}`),
+  getRangeAdherenceNoRangeHands: (heroName: string, format: string, heroPosition: string, line: string, from?: string | null, to?: string | null, opponent?: string | null, buyIn?: number | null, simultaneousTables?: number | null) =>
+    backend('GET', `/ranges/adherence/no-range-hands${query({ heroName, format, heroPosition, line, from, to, opponent, buyIn, simultaneousTables })}`),
   getReview: (heroName?: string | null) => backend('GET', `/ranges/review${query({ heroName })}`),
   getQuizQuestion: (body: Json) => backend('POST', '/ranges/training/question', body),
   checkQuizAnswer: (body: Json) => backend('POST', '/ranges/training/answer', body),

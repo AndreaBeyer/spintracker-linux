@@ -25,6 +25,7 @@ import {
   type OpponentFilter,
   type DeviationEntry,
   type HandStat,
+  type NoRangeHand,
   type SortKey,
   type TopDeviation,
 } from '@/utils/rangeAdherence'
@@ -83,7 +84,7 @@ export default function Adherence() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const heroName = useFilterStore((s) => s.heroName)
-  const { opponent, setOpponent, summary, selectedScenarioId, detail, loading, detailLoading, failed, load, select } = useRangeAdherenceStore()
+  const { opponent, setOpponent, summary, selectedScenarioId, detail, loading, detailLoading, failed, load, select, noRangeHands, noRangeHandsKey, noRangeHandsLoading, loadNoRangeHands, clearNoRangeHands } = useRangeAdherenceStore()
   const dateRange = useFilterStore((s) => s.dateRange)
   const customDateFrom = useFilterStore((s) => s.customDateFrom)
   const customDateTo = useFilterStore((s) => s.customDateTo)
@@ -308,22 +309,63 @@ export default function Adherence() {
             <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto pr-1">
               {summary.frequentLines.map((line) => {
                 const importable = isLineImportable(line)
+                const lineKey = `${line.format}-${line.heroPosition}-${line.line}`
+                const expanded = noRangeHandsKey === lineKey
+                const toggleLine = () => {
+                  if (expanded) {
+                    clearNoRangeHands()
+                  } else if (heroName) {
+                    void loadNoRangeHands(heroName, line.format, line.heroPosition, line.line)
+                  }
+                }
                 return (
-                  <li key={`${line.format}-${line.heroPosition}-${line.line}`} className="flex items-center gap-3 text-sm text-gray-100">
-                    <span className="font-semibold">{line.heroPosition} · {t(`ranges.format.${line.format}Short`)}</span>
-                    <span className="font-mono text-[13px] text-gray-400">{line.line === '' ? t('ranges.wizard.firstToAct') : lineSummary(line.line)}</span>
-                    <span className="font-mono text-xs text-gray-500">{line.count}</span>
-                    {importable ? (
+                  <li key={lineKey} className="flex flex-col gap-1">
+                    <div className="flex items-center gap-3 text-sm text-gray-100">
                       <button
-                        className="ml-auto text-xs text-info hover:underline"
-                        onClick={() => navigate('/ranges?tab=editor', { state: { prefill: { format: line.format, hero: line.heroPosition as Position, line: line.line } } })}
+                        className="flex flex-1 items-center gap-3 rounded px-1 py-0.5 text-left hover:bg-dark-300"
+                        aria-expanded={expanded}
+                        onClick={toggleLine}
                       >
-                        {t('ranges.adherence.createScenario')}
+                        {expanded ? <ChevronDown className="h-3.5 w-3.5 shrink-0 text-gray-500" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0 text-gray-500" />}
+                        <span className="font-semibold">{line.heroPosition} · {t(`ranges.format.${line.format}Short`)}</span>
+                        <span className="font-mono text-[13px] text-gray-400">{line.line === '' ? t('ranges.wizard.firstToAct') : lineSummary(line.line)}</span>
+                        <span className="font-mono text-xs text-gray-500">{line.count}</span>
                       </button>
-                    ) : (
-                      <span className="ml-auto text-xs text-gray-500" title={t('ranges.adherence.notImportableHint')}>
-                        {t('ranges.adherence.notImportable')}
-                      </span>
+                      {importable ? (
+                        <button
+                          className="ml-auto shrink-0 text-xs text-info hover:underline"
+                          onClick={() => navigate('/ranges?tab=editor', { state: { prefill: { format: line.format, hero: line.heroPosition as Position, line: line.line } } })}
+                        >
+                          {t('ranges.adherence.createScenario')}
+                        </button>
+                      ) : (
+                        <span className="ml-auto shrink-0 text-xs text-gray-500" title={t('ranges.adherence.notImportableHint')}>
+                          {t('ranges.adherence.notImportable')}
+                        </span>
+                      )}
+                    </div>
+                    {expanded && (
+                      <div className="ml-6 flex flex-col gap-1 border-l-2 border-dark-200 pl-3">
+                        {noRangeHandsLoading ? (
+                          <p className="text-xs text-gray-500">{t('ranges.adherence.loading.hint')}</p>
+                        ) : noRangeHands && noRangeHands.length > 0 ? (
+                          noRangeHands.map((hand: NoRangeHand) => (
+                            <button
+                              key={hand.handId}
+                              className="flex items-center gap-3 rounded px-2 py-1 text-left text-xs hover:bg-dark-300"
+                              onClick={() => void openReplayer(hand.handId, heroName)}
+                            >
+                              <span className="font-mono font-bold text-gray-100">{formatCards(hand.cards) || hand.handClass}</span>
+                              <span className="text-gray-500">
+                                {hand.playedAt ? new Date(hand.playedAt).toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }) : ''}
+                              </span>
+                              <span className="ml-auto text-info">{t('ranges.adherence.replay')}</span>
+                            </button>
+                          ))
+                        ) : (
+                          <p className="text-xs text-gray-500">{t('ranges.adherence.noUncovered')}</p>
+                        )}
+                      </div>
                     )}
                   </li>
                 )

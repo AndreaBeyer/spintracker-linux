@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { ipcService } from '@/services/ipcService'
 import type { DateRangeParams } from '@/stores/filterStore'
-import type { AdherenceSummary, OpponentFilter, ScenarioDetail } from '@/utils/rangeAdherence'
+import type { AdherenceSummary, NoRangeHand, OpponentFilter, ScenarioDetail } from '@/utils/rangeAdherence'
 import { logError } from '@/utils/log'
 
 interface RangeAdherenceState {
@@ -25,12 +25,19 @@ interface RangeAdherenceState {
   dashboardSummary: AdherenceSummary | null
   dashboardLoading: boolean
   loadDashboard: (heroName: string | null, range: DateRangeParams, buyIn: number | null, tables: number | null) => Promise<void>
+  /** The hands behind the expanded "without a range" line, and the line key they belong to. */
+  noRangeHands: NoRangeHand[] | null
+  noRangeHandsKey: string | null
+  noRangeHandsLoading: boolean
+  loadNoRangeHands: (heroName: string, format: string, heroPosition: string, line: string) => Promise<void>
+  clearNoRangeHands: () => void
 }
 
 // Only the answer to the latest request is kept: a slow older one must not overwrite it.
 let summaryRequest = 0
 let detailRequest = 0
 let dashboardRequest = 0
+let noRangeHandsRequest = 0
 
 export const useRangeAdherenceStore = create<RangeAdherenceState>((set, get) => {
   const loadDetail = async (heroName: string, scenarioId: number | null) => {
@@ -59,12 +66,15 @@ export const useRangeAdherenceStore = create<RangeAdherenceState>((set, get) => 
     failed: false,
     dashboardSummary: null,
     dashboardLoading: false,
+    noRangeHands: null,
+    noRangeHandsKey: null,
+    noRangeHandsLoading: false,
 
     load: async (heroName, range) => {
       const request = ++summaryRequest
       set({ range })
-      if (!heroName) return set({ summary: null, detail: null, selectedScenarioId: null })
-      set({ loading: true, failed: false })
+      if (!heroName) return set({ summary: null, detail: null, selectedScenarioId: null, noRangeHands: null, noRangeHandsKey: null })
+      set({ loading: true, failed: false, noRangeHands: null, noRangeHandsKey: null })
       try {
         const result = await ipcService.getRangeAdherence(heroName, range.dateFrom, range.dateTo, get().opponent === 'all' ? null : get().opponent)
         if (request !== summaryRequest) return
@@ -83,7 +93,7 @@ export const useRangeAdherenceStore = create<RangeAdherenceState>((set, get) => 
       }
     },
 
-    setOpponent: (opponent) => set({ opponent }),
+    setOpponent: (opponent) => set({ opponent, noRangeHands: null, noRangeHandsKey: null }),
 
     loadDashboard: async (heroName, range, buyIn, tables) => {
       const request = ++dashboardRequest
@@ -104,6 +114,37 @@ export const useRangeAdherenceStore = create<RangeAdherenceState>((set, get) => 
     select: async (scenarioId, heroName) => {
       set({ selectedScenarioId: scenarioId })
       if (heroName) await loadDetail(heroName, scenarioId)
+    },
+
+    loadNoRangeHands: async (heroName, format, heroPosition, line) => {
+      const request = ++noRangeHandsRequest
+      const key = `${format}-${heroPosition}-${line}`
+      const { dateFrom, dateTo } = get().range
+      set({ noRangeHandsLoading: true, noRangeHandsKey: key })
+      try {
+        const result = await ipcService.getRangeAdherenceNoRangeHands(
+          heroName,
+          format,
+          heroPosition,
+          line,
+          dateFrom,
+          dateTo,
+          get().opponent === 'all' ? null : get().opponent,
+        )
+        if (request !== noRangeHandsRequest) return
+        const data = result.success ? (result.data as { hands: NoRangeHand[] }) : null
+        set({ noRangeHands: data?.hands ?? null })
+      } catch (error) {
+        logError('Failed to load the no-range hands:', error)
+        if (request === noRangeHandsRequest) set({ noRangeHands: null })
+      } finally {
+        if (request === noRangeHandsRequest) set({ noRangeHandsLoading: false })
+      }
+    },
+
+    clearNoRangeHands: () => {
+      noRangeHandsRequest++
+      set({ noRangeHands: null, noRangeHandsKey: null, noRangeHandsLoading: false })
     },
   }
 })
