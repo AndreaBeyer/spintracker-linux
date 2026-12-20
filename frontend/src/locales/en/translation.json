@@ -1358,6 +1358,8 @@
       "note": "A deviation means \"not what you planned\", not an error.",
       "noUncovered": "Every decision is covered by a scenario.",
       "createScenario": "Create this scenario",
+      "notImportable": "Not importable",
+      "notImportableHint": "This sequence uses actions or positions the scenario editor cannot represent.",
       "byScenario": "By scenario",
       "columns": {
         "scenario": "Scenario",

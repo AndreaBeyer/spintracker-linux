@@ -24,8 +24,6 @@ use crate::Result;
 const RECENT_DEVIATIONS: i64 = 20;
 /// Hands per query when reading the other players' stacks.
 const STACK_CHUNK: usize = 400;
-/// Lines shown as "without a range".
-const FREQUENT_LINES: i64 = 3;
 
 /// Clears the stored comparisons: the ranges they were computed from changed.
 pub fn invalidate(conn: &Connection) -> Result<()> {
@@ -401,7 +399,7 @@ pub fn adherence(conn: &Connection, hero: &str, from: Option<&str>, to: Option<&
     let frequent_lines: Vec<Value> = {
         let mut stmt = conn.prepare(&format!(
             "SELECT c.format, c.hero_position, c.line, COUNT(*) AS n FROM {} WHERE {} AND c.status = 'no_range'
-             GROUP BY c.format, c.hero_position, c.line ORDER BY n DESC LIMIT {FREQUENT_LINES}",
+             GROUP BY c.format, c.hero_position, c.line ORDER BY n DESC",
             scope.table_sql(),
             scope.where_sql()
         ))?;

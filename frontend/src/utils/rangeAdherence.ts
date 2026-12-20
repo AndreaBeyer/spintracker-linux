@@ -1,7 +1,7 @@
 /** Shapes and helpers of the "respect de ta range" screen. A deviation is never an "error". */
 
 import type { ReactNode } from 'react'
-import { textColor, type HandMap, type RangeAction } from '@/utils/ranges'
+import { LINE_VERBS, parseLine, seatsBefore, seatsOf, textColor, type HandMap, type LineVerb, type Position, type RangeAction, type RangeFormat } from '@/utils/ranges'
 
 export interface TopDeviation {
   expectedActionId: number
@@ -34,6 +34,27 @@ export interface FrequentLine {
   heroPosition: 'BTN' | 'SB' | 'BB'
   line: string
   count: number
+}
+
+/**
+ * Whether the scenario editor can rebuild this line: the hero must hold a seat of the format,
+ * every seat of the line must speak before the hero, and every verb must be one the editor
+ * offers. Lines from hand histories can contain "bet" or "check" verbs, or seats outside the
+ * format, which the editor cannot represent.
+ */
+export function isLineImportable(line: Pick<FrequentLine, 'format' | 'heroPosition' | 'line'>): boolean {
+  const { format, heroPosition, line: lineStr } = line
+  if (format !== 'hu' && format !== '3max') return false
+  const fmt = format as RangeFormat
+  const hero = heroPosition as Position
+  if (!seatsOf(fmt).includes(hero)) return false
+  const before = seatsBefore(fmt, hero)
+  const verbs = parseLine(lineStr)
+  for (const [seat, verb] of Object.entries(verbs)) {
+    if (!before.includes(seat as Position)) return false
+    if (!LINE_VERBS.includes(verb as LineVerb)) return false
+  }
+  return true
 }
 
 /** Counts of the compared decisions of a group (a side, a position). */

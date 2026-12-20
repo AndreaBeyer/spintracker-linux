@@ -1358,6 +1358,8 @@
       "note": "Un écart = « pas ce que tu avais prévu », pas une erreur.",
       "noUncovered": "Toutes les décisions sont couvertes par un scénario.",
       "createScenario": "Créer ce scénario",
+      "notImportable": "Non importable",
+      "notImportableHint": "Cette séquence utilise des actions ou positions que l'éditeur de scénarios ne peut pas représenter.",
       "byScenario": "Par scénario",
       "columns": {
         "scenario": "Scénario",

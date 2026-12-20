@@ -15,6 +15,7 @@ import {
   formatCards,
   formatEv,
   groupBySpot,
+  isLineImportable,
   isReliable,
   respectOf,
   respectTone,
@@ -304,20 +305,29 @@ export default function Adherence() {
           {summary.frequentLines.length === 0 ? (
             <p className="text-sm text-gray-400">{t('ranges.adherence.noUncovered')}</p>
           ) : (
-            <ul className="flex flex-col gap-2">
-              {summary.frequentLines.map((line) => (
-                <li key={`${line.format}-${line.heroPosition}-${line.line}`} className="flex items-center gap-3 text-sm text-gray-100">
-                  <span className="font-semibold">{line.heroPosition} · {t(`ranges.format.${line.format}Short`)}</span>
-                  <span className="font-mono text-[13px] text-gray-400">{line.line === '' ? t('ranges.wizard.firstToAct') : lineSummary(line.line)}</span>
-                  <span className="font-mono text-xs text-gray-500">{line.count}</span>
-                  <button
-                    className="ml-auto text-xs text-info hover:underline"
-                    onClick={() => navigate('/ranges?tab=editor', { state: { prefill: { format: line.format, hero: line.heroPosition as Position, line: line.line } } })}
-                  >
-                    {t('ranges.adherence.createScenario')}
-                  </button>
-                </li>
-              ))}
+            <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto pr-1">
+              {summary.frequentLines.map((line) => {
+                const importable = isLineImportable(line)
+                return (
+                  <li key={`${line.format}-${line.heroPosition}-${line.line}`} className="flex items-center gap-3 text-sm text-gray-100">
+                    <span className="font-semibold">{line.heroPosition} · {t(`ranges.format.${line.format}Short`)}</span>
+                    <span className="font-mono text-[13px] text-gray-400">{line.line === '' ? t('ranges.wizard.firstToAct') : lineSummary(line.line)}</span>
+                    <span className="font-mono text-xs text-gray-500">{line.count}</span>
+                    {importable ? (
+                      <button
+                        className="ml-auto text-xs text-info hover:underline"
+                        onClick={() => navigate('/ranges?tab=editor', { state: { prefill: { format: line.format, hero: line.heroPosition as Position, line: line.line } } })}
+                      >
+                        {t('ranges.adherence.createScenario')}
+                      </button>
+                    ) : (
+                      <span className="ml-auto text-xs text-gray-500" title={t('ranges.adherence.notImportableHint')}>
+                        {t('ranges.adherence.notImportable')}
+                      </span>
+                    )}
+                  </li>
+                )
+              })}
             </ul>
           )}
         </div>
