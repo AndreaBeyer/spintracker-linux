@@ -10,6 +10,33 @@ SpinTracker runs natively on Linux. Import your Spin & Go hand histories, review
 
 The Linux x86-64 package is intended for recent Debian- and Ubuntu-based distributions that provide its dependencies. The 1.6.5 package was built and tested on Debian 13; other distributions have not been verified for this release.
 
+## Playing poker on Linux
+
+SpinTracker needs neither Wine nor Windows. Your choice of setup depends on the poker client you use to play.
+
+### Winamax — native Linux client
+
+[Winamax](https://www.winamax.fr/) offers a Linux version of its poker client. Select the Linux download on the official website, follow the installation instructions and locate the folder where the client saves hand histories.
+
+### Betclic Poker — recommended unofficial launcher
+
+On Linux (amd64), we recommend [Betclic Poker Linux](https://github.com/AndreaBeyer/Betclic-Poker-Linux), a separate, unofficial launcher. At the first launch, click **Télécharger Betclic** (Download Betclic). The launcher downloads the official Windows client directly from Betclic and sets up a private copy of Wine. You do not need to install Wine or set up a Windows virtual machine.
+
+After playing, export your Betclic hand histories and save the ZIPs in SpinTracker’s watched Betclic folder. SpinTracker does not install or launch the poker client.
+
+### Unibet — recommended setup with WinBoat
+
+For the Unibet Windows desktop client, we recommend [WinBoat](https://www.winboat.app/). It runs Windows in a virtual machine and lets you open Windows applications from your Linux desktop. You can also share hand histories with SpinTracker through a folder accessible from both systems.
+
+1. Check the poker room’s rules on virtual machines and tracking software before playing. Compatibility can change with client updates.
+2. Review [WinBoat’s requirements and installation guide](https://github.com/winboat-org/winboat#readme), enable hardware virtualization and complete the Windows setup. You need your own Windows license for activation.
+3. From Windows, download the poker client from [Unibet Poker](https://www.unibet.fr/poker) and install it.
+4. Save or copy your hand histories to a shared folder. In SpinTracker, select the Linux path to that folder.
+
+### Alternative with Wine
+
+[Wine](https://www.winehq.org/about) can run some Windows applications directly on Linux without a Windows installation. If you prefer this approach, install Wine for your distribution and try the poker room’s Windows installer. Check that the client launches, updates and exports hands correctly before relying on it for a session.
+
 ## Differences from the Windows version
 
 This comparison covers [SpinTracker for Linux 1.6.5](https://github.com/AndreaBeyer/spintracker-linux/releases/tag/v1.6.5) and the original [SpinTracker for Windows 1.6.0](https://github.com/florentvdry/spintracker/releases/tag/v1.6.0). Both support post-session analysis, hand replay and range study. See the [full source comparison](https://github.com/AndreaBeyer/spintracker-linux/compare/6bc4818...v1.6.5) for technical changes.
@@ -51,33 +78,6 @@ This comparison covers [SpinTracker for Linux 1.6.5](https://github.com/AndreaBe
 - **Missing range scenarios:** The adherence report lists all scenarios without a range. Expand one to see its matching hands and open them in the replayer, even when the scenario cannot be created from the editor.
 - **Forced all-in blinds:** A forced blind that uses the player’s remaining stack is no longer treated as a voluntary shove in range comparisons.
 - **Replayer clipboard:** **Copy** in the Actions panel copies the hand’s action timeline as text.
-
-## Playing poker on Linux
-
-SpinTracker needs neither Wine nor Windows. Your choice of setup depends on the poker client you use to play.
-
-### Winamax — native Linux client
-
-[Winamax](https://www.winamax.fr/) offers a Linux version of its poker client. Select the Linux download on the official website, follow the installation instructions and locate the folder where the client saves hand histories.
-
-### Betclic Poker — recommended unofficial launcher
-
-On Linux (amd64), we recommend [Betclic Poker Linux](https://github.com/AndreaBeyer/Betclic-Poker-Linux), a separate, unofficial launcher. At the first launch, click **Télécharger Betclic** (Download Betclic). The launcher downloads the official Windows client directly from Betclic and sets up a private copy of Wine. You do not need to install Wine or set up a Windows virtual machine.
-
-After playing, export your Betclic hand histories and save the ZIPs in SpinTracker’s watched Betclic folder. SpinTracker does not install or launch the poker client.
-
-### Unibet — recommended setup with WinBoat
-
-For the Unibet Windows desktop client, we recommend [WinBoat](https://www.winboat.app/). It runs Windows in a virtual machine and lets you open Windows applications from your Linux desktop. You can also share hand histories with SpinTracker through a folder accessible from both systems.
-
-1. Check the poker room’s rules on virtual machines and tracking software before playing. Compatibility can change with client updates.
-2. Review [WinBoat’s requirements and installation guide](https://github.com/winboat-org/winboat#readme), enable hardware virtualization and complete the Windows setup. You need your own Windows license for activation.
-3. From Windows, download the poker client from [Unibet Poker](https://www.unibet.fr/poker) and install it.
-4. Save or copy your hand histories to a shared folder. In SpinTracker, select the Linux path to that folder.
-
-### Alternative with Wine
-
-[Wine](https://www.winehq.org/about) can run some Windows applications directly on Linux without a Windows installation. If you prefer this approach, install Wine for your distribution and try the poker room’s Windows installer. Check that the client launches, updates and exports hands correctly before relying on it for a session.
 
 ## Importing hand histories
 
