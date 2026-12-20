@@ -4,7 +4,6 @@ import { useLocation } from 'react-router-dom'
 import clsx from 'clsx'
 import { Bell, Check, ChevronDown, Hash, RefreshCw, Search, Trash2, Trophy, Upload, UserRound, Users, X } from 'lucide-react'
 import RoomLogo from '@/components/common/RoomLogo'
-import CleanBetclicZips from './CleanBetclicZips'
 import AutoImportIndicator from './AutoImportIndicator'
 import HudSwitch from './HudSwitch'
 import TopNav from './TopNav'
@@ -401,7 +400,6 @@ export default function Header() {
           </div>
         )}
 
-        <CleanBetclicZips />
         <button onClick={handleImport} className="btn-primary">
           <Upload className="w-4 h-4" />
           <span>{t('common.import')}</span>
