@@ -6,9 +6,9 @@ SpinTracker pour Linux est un fork indépendant de [SpinTracker pour Windows](ht
 
 SpinTracker fonctionne nativement sous Linux. Importez vos historiques de Spin & Go, analysez vos résultats et rejouez vos mains après chaque session. **Le HUD en temps réel est disponible uniquement sous Windows.**
 
-[Télécharger le paquet Debian 13 (amd64)](https://github.com/AndreaBeyer/spintracker-linux/releases) · [Compiler depuis les sources (en anglais)](LINUX.md)
+[Télécharger pour Linux (.deb, amd64)](https://github.com/AndreaBeyer/spintracker-linux/releases) · [Compiler depuis les sources (en anglais)](LINUX.md)
 
-Le paquet x86-64 a été compilé sous Ubuntu 24.04 et testé sous Debian 13. Il devrait également fonctionner sous Ubuntu 24.04 LTS et sur d’autres distributions récentes dérivées de Debian ou d’Ubuntu. Ces configurations n’ont pas été testées.
+Le paquet Linux x86-64 est destiné aux distributions récentes basées sur Debian ou Ubuntu qui fournissent ses dépendances. Il a été compilé sous Ubuntu 24.04 et testé sous Debian 13 ; les autres distributions n’ont pas été vérifiées.
 
 ## Différences avec la version Windows
 
@@ -88,4 +88,4 @@ Le graphique en euros compare le gain net cumulé et le gain théorique cumulé 
 
 ## Crédits et licence
 
-Ce portage indépendant pour Debian repose sur [SpinTracker pour Windows](https://github.com/florentvdry/spintracker). Merci à Florent et à toutes les personnes qui contribuent au projet d’origine. Ce portage conserve la [licence MIT](LICENSE).
+Ce portage indépendant pour Linux repose sur [SpinTracker pour Windows](https://github.com/florentvdry/spintracker). Merci à Florent et à toutes les personnes qui contribuent au projet d’origine. Ce portage conserve la [licence MIT](LICENSE).

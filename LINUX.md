@@ -1,12 +1,12 @@
 # SpinTracker on Linux
 
-This experimental fork starts at upstream v1.6.0 and targets Debian 13
-(amd64). Its scope is post-session analysis: import previously exported Betclic
+This experimental Linux fork starts at upstream v1.6.0 and targets recent
+Debian- and Ubuntu-based distributions on amd64. Debian 13 is the tested setup. Its scope is post-session analysis: import previously exported Betclic
 hand histories, view stats and use the replayer. Wine and the poker client's
 configuration are not involved. The live table HUD remains Windows-only.
 Linux packages do not use the upstream Windows auto-updater.
 
-## Build locally on Debian 13
+## Build locally on Linux
 
 Install a current stable Rust toolchain, Node.js 24 and the development dependencies:
 
