@@ -402,7 +402,7 @@
     "spins": "Spins",
     "actual_roi": "ROI effectif",
     "actual_roi_hint": "Profit net réel divisé par le total des buy-ins, frais compris.",
-    "theoretical_roi": "ROI théorique",
+    "theoretical_roi": "ROI ajusté (EV)",
     "theoretical_roi_hint": "Profit EV divisé par le total des buy-ins, frais compris.",
     "roi_unavailable": "Non disponible",
     "per_active_day": "Par jour joué",
