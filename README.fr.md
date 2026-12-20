@@ -49,13 +49,19 @@ SpinTracker fonctionne sans Wine ni Windows. Le choix de l’environnement de je
 
 [Winamax](https://www.winamax.fr/) propose une version Linux de son logiciel de poker. Sur le site officiel, choisissez le téléchargement pour Linux, suivez les instructions d’installation puis repérez le dossier où le logiciel enregistre vos historiques de mains.
 
-### Betclic et Unibet — solution recommandée avec WinBoat
+### Betclic Poker — lanceur non officiel recommandé
 
-Pour les applications Windows de Betclic et d’Unibet, nous recommandons [WinBoat](https://www.winboat.app/). Il exécute Windows dans une machine virtuelle et permet d’ouvrir les applications Windows depuis le bureau Linux. Un dossier partagé entre les deux systèmes permet à SpinTracker de lire vos historiques de mains.
+Sur Debian 13 (amd64), nous recommandons [Betclic Poker Linux](https://github.com/AndreaBeyer/Betclic-Poker-Linux), un lanceur non officiel distinct de SpinTracker. Au premier lancement, cliquez sur **Télécharger Betclic**. Le lanceur récupère le logiciel Windows officiel directement auprès de Betclic et configure sa propre copie de Wine. Inutile d’installer Wine séparément ou de configurer une machine virtuelle Windows.
+
+Après votre session, exportez vos historiques depuis Betclic et déposez les ZIP dans le dossier Betclic surveillé par SpinTracker. SpinTracker n’installe ni ne lance le logiciel de poker.
+
+### Unibet — solution recommandée avec WinBoat
+
+Pour l’application Windows d’Unibet, nous recommandons [WinBoat](https://www.winboat.app/). Il exécute Windows dans une machine virtuelle et permet d’ouvrir les applications Windows depuis le bureau Linux. Un dossier partagé entre les deux systèmes permet à SpinTracker de lire vos historiques de mains.
 
 1. Avant de jouer, vérifiez les règles de la salle concernant les machines virtuelles et les logiciels de suivi. La compatibilité peut évoluer au fil des mises à jour.
 2. Consultez les [prérequis et le guide d’installation de WinBoat](https://github.com/winboat-org/winboat#readme), activez la virtualisation matérielle et terminez la configuration de Windows. L’activation de Windows nécessite votre propre licence.
-3. Depuis Windows, téléchargez le logiciel de poker sur le site de [Betclic Poker](https://www.betclic.fr/poker/) ou d’[Unibet Poker](https://www.unibet.fr/poker), puis installez-le.
+3. Depuis Windows, téléchargez le logiciel de poker sur le site d’[Unibet Poker](https://www.unibet.fr/poker), puis installez-le.
 4. Enregistrez ou copiez vos historiques dans un dossier partagé. Dans SpinTracker, sélectionnez le chemin de ce dossier sous Linux.
 
 ### Alternative avec Wine
