@@ -23,8 +23,6 @@ export default function Dashboard() {
   const stats = useAppStore((s) => s.dashboardStats) ?? {}
   const sessions = useAppStore((s) => s.sessions)
   const heroName = useFilterStore((s) => s.heroName)
-  const simultaneousTables = useFilterStore((s) => s.simultaneousTables)
-  const setSimultaneousTables = useFilterStore((s) => s.setSimultaneousTables)
   const dateRange = useFilterStore((s) => s.dateRange)
   const isLoading = useAppStore((s) => s.isLoading)
 
@@ -109,19 +107,6 @@ export default function Dashboard() {
           <h1 className="page-title">{t('dashboard.title')}</h1>
           <p className="page-subtitle">{t('dashboard.subtitle')}</p>
         </div>
-        <label className="flex items-center gap-2 text-sm text-gray-300" title={t('dashboard.tables_hint')}>
-          {t('dashboard.simultaneous_tables')}
-          <select
-            className="select w-24"
-            value={simultaneousTables ?? ''}
-            onChange={(event) => setSimultaneousTables(Number(event.target.value) || null)}
-          >
-            <option value="">{t('dashboard.all_tables')}</option>
-            {[1, 2, 3, 4, 5, 6].map((count) => (
-              <option key={count} value={count}>{count === 6 ? t('dashboard.six_plus') : count}</option>
-            ))}
-          </select>
-        </label>
         <LoadingOverlay loading={isLoading} className="ml-auto min-w-0">
           <div role="group" aria-label={t('dashboard.averages')} className="flex flex-wrap justify-end gap-3">
             <Card>

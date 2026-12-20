@@ -500,6 +500,22 @@ export default function Header() {
             )}
           </div>
 
+          {pathname === '/' && (
+            <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs text-gray-400" title={t('dashboard.tables_hint')}>
+              {t('dashboard.simultaneous_tables')}
+              <select
+                className="select h-8 w-[76px] rounded-full pl-2 pr-5 text-xs"
+                value={filters.simultaneousTables ?? ''}
+                onChange={(event) => filters.setSimultaneousTables(Number(event.target.value) || null)}
+              >
+                <option value="">{t('dashboard.all_tables')}</option>
+                {[1, 2, 3, 4, 5, 6].map((count) => (
+                  <option key={count} value={count}>{count === 6 ? t('dashboard.six_plus') : count}</option>
+                ))}
+              </select>
+            </label>
+          )}
+
           <div className="flex-1" />
 
           <HudSwitch />
