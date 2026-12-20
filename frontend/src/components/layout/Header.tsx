@@ -15,6 +15,7 @@ import { useNotificationStore } from '@/stores/notificationStore'
 import { useProgressStore } from '@/stores/progressStore'
 import { useUpdateStore } from '@/stores/updateStore'
 import { formatCurrency, formatDate } from '@/utils/formatters'
+import { canShowHudTab } from '@/utils/hudNavigation'
 import { heroRoomOf, selectedHeroNames, toggleHero } from '@/utils/heroNames'
 import { displayPlayerName } from '@/utils/playerName'
 
@@ -594,7 +595,7 @@ export default function Header() {
 
           <div className="flex-1" />
 
-          <HudSwitch />
+          {canShowHudTab() && <HudSwitch />}
           <AutoImportIndicator />
         </div>
       )}
