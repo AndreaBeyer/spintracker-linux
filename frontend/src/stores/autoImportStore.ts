@@ -15,13 +15,15 @@ interface AutoImportState {
   status: AutoImportStatus
   archiveFolder: string
   archiveAuto: boolean
+  archiveTrashOriginals: boolean
+  archiveTrashAvailable: boolean
   archiveProgress: ArchiveProgress | null
   archiveResult: ArchiveResult | null
   cleanNow: () => Promise<void>
   dismissArchive: () => void
   loaded: boolean
   load: () => Promise<void>
-  save: (enabled: boolean, folders: AutoImportFolder[], archiveFolder?: string, archiveAuto?: boolean) => Promise<string | null>
+  save: (enabled: boolean, folders: AutoImportFolder[], archiveFolder?: string, archiveAuto?: boolean, archiveTrashOriginals?: boolean) => Promise<string | null>
   /** Subscribes to the backend events; returns the cleanup function. */
   listen: () => () => void
 }
@@ -34,6 +36,8 @@ export const useAutoImportStore = create<AutoImportState>((set, get) => ({
   loaded: false,
   archiveFolder: '',
   archiveAuto: false,
+  archiveTrashOriginals: false,
+  archiveTrashAvailable: false,
   archiveProgress: null,
   archiveResult: null,
   dismissArchive: () => set({ archiveResult: null }),
@@ -54,14 +58,16 @@ export const useAutoImportStore = create<AutoImportState>((set, get) => ({
       status: result.status,
       archiveFolder: result.archiveFolder ?? '',
       archiveAuto: result.archiveAuto ?? false,
+      archiveTrashOriginals: result.archiveTrashOriginals ?? false,
+      archiveTrashAvailable: result.archiveTrashAvailable ?? false,
       loaded: true,
     })
   },
 
-  save: async (enabled, folders, archiveFolder = get().archiveFolder, archiveAuto = get().archiveAuto) => {
-    const result = await ipcService.setAutoImport(enabled, folders, archiveFolder, archiveAuto)
+  save: async (enabled, folders, archiveFolder = get().archiveFolder, archiveAuto = get().archiveAuto, archiveTrashOriginals = get().archiveTrashOriginals) => {
+    const result = await ipcService.setAutoImport(enabled, folders, archiveFolder, archiveAuto, archiveTrashOriginals)
     if (!result.success) return result.error ?? 'unavailable'
-    set({ enabled, folders, archiveFolder, archiveAuto })
+    set({ enabled, folders, archiveFolder, archiveAuto, archiveTrashOriginals })
     return null
   },
 

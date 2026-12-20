@@ -3,8 +3,8 @@ import { normalizeArchiveResult } from './archiveResult'
 
 describe('daily Betclic archive report', () => {
   const report = {
-    days: ['2026-01-03'], archived: 2, imported: 1, duplicates: 3, alreadyImported: 1,
-    trashed: 0, issues: [['input.zip', 'trashFailed']],
+    days: ['2026-01-03'], archived: 2, renamed: 1, trashed: 0, imported: 1, duplicates: 3, alreadyImported: 1,
+    issues: [['input.zip', 'conflict']],
   }
 
   it('keeps verified counts and recovery warnings', () => {

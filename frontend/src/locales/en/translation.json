@@ -81,20 +81,41 @@
     "aliases": "Aliases"
   },
   "betclicArchive": {
-    "cleanNow": "Clean now",
+    "cleanNow": "Archive now",
     "destination": "Daily archive folder",
     "unset": "Not configured",
-    "automatic": "Clean and archive Betclic ZIPs automatically",
-    "hint": "Choose a separate folder outside all watched folders. Automatic cleanup requires automatic import. Clean now also works when monitoring is off. Both merge exports by play date, import the hands and move verified originals to the trash.",
+    "automatic": "Archive Betclic ZIPs automatically",
+    "chooseInput": "Choose an export folder",
+    "inputHint": "Put the ZIPs you download from Betclic in an export folder.",
+    "summary": "“Archive now” scans all configured Betclic export folders and their subfolders. SpinTracker creates one ZIP per day of play without duplicate hands and leaves the original ZIPs where they are.",
+    "helpTitle": "How does Betclic archiving work?",
+    "help": {
+      "folders": {
+        "title": "Which folders should I choose?",
+        "body": "Put downloaded ZIPs in the incoming folder, Documents/Betclic by default. Daily ZIPs are saved separately, in Documents/Betclic archive by default. The archive folder must neither contain nor be inside any watched folder."
+      },
+      "archive": {
+        "title": "What does SpinTracker keep?",
+        "body": "It sorts hands by the date they were played and keeps one Betclic ZIP per day, for example 2026/12/20/2026-12-20.zip. If an archive already exists for that day, SpinTracker adds only the hands missing from it. Hands already in your SpinTracker history are not imported twice."
+      },
+      "modes": {
+        "title": "When does archiving run?",
+        "body": "“Archive now” rereads all original ZIPs, including those already processed, even when automatic import is off. Automatic archiving skips unchanged ZIPs and only shows a report when something changed or needs attention. To process incoming ZIPs automatically, turn on both automatic import (above) and automatic Betclic archiving. With only automatic import on, SpinTracker imports the hands without creating daily ZIPs."
+      },
+      "safety": {
+        "title": "What happens to the original ZIPs?",
+        "body": "By default, the original ZIPs stay in the incoming folder. If you choose the Trash option, only ZIPs whose archives and imports have been verified are moved. Nothing is permanently deleted, and the daily archives are kept."
+      }
+    },
     "title": "Betclic archive summary",
     "working": "Archiving Betclic hands…",
     "progress": "ZIP {{current}} of {{total}} · {{file}}",
     "noDays": "No day archived",
     "archived": "Hands added to archives",
+    "renamed": "Daily archives renamed",
     "imported": "Hands imported",
     "duplicates": "Archive duplicates skipped",
     "alreadyImported": "Already in the database",
-    "trashed": "Original ZIPs moved to trash",
     "issues": "ZIPs to review",
     "issue": "{{file}} — {{reason}}",
     "invalidId": "Missing or invalid Betclic Hand ID. Original kept.",
@@ -103,12 +124,17 @@
     "database": "Stored hands differ or the import could not be verified. Original kept.",
     "review": "Original kept. Check ZIP integrity, dates, hand IDs and conflicting histories.",
     "protected": "Protected path. Original kept.",
-    "trashFailed": "Archive and import verified. Could not move the original to the trash.",
     "inputMissing": "Configure an existing Betclic incoming folder.",
     "archiveMissing": "Configure an existing daily archive folder.",
     "overlap": "Choose an archive folder separate from all monitored folders, outside their directory trees.",
     "busy": "Another Betclic job is in progress.",
-    "unavailable": "Operation unavailable. Check your folders and active database."
+    "unavailable": "Operation unavailable. Check your folders and active database.",
+    "originalsKept": "The original ZIPs stayed in the incoming folder.",
+    "trashOriginals": "Move original ZIPs to the Trash after archiving",
+    "summaryWithTrash": "“Archive now” rereads all original ZIPs, including in subfolders. Each original is moved to the Trash only after its archive and import are verified.",
+    "trashed": "Original ZIPs moved to the Trash",
+    "trashFailed": "Archive and import were verified, but the original ZIP could not be moved to the Trash.",
+    "sourceChanged": "The original ZIP changed after verification and was not moved to the Trash."
   },
   "auto_import": {
     "title": "Automatic import",

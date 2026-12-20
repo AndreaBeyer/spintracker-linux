@@ -81,20 +81,41 @@
     "aliases": "Alias"
   },
   "betclicArchive": {
-    "cleanNow": "Nettoyer maintenant",
+    "cleanNow": "Archiver maintenant",
     "destination": "Dossier des archives journalières",
     "unset": "Non configuré",
-    "automatic": "Nettoyer et archiver automatiquement les ZIP Betclic",
-    "hint": "Choisissez un dossier distinct hors des dossiers surveillés. Le nettoyage automatique nécessite l’import automatique. « Nettoyer maintenant » fonctionne aussi sans surveillance. Les deux modes regroupent les mains par date de jeu, les importent et mettent les originaux vérifiés à la corbeille.",
+    "automatic": "Archiver automatiquement les ZIP Betclic",
+    "chooseInput": "Choisir un dossier d’arrivée",
+    "inputHint": "Déposez les ZIP téléchargés depuis Betclic dans un dossier d’arrivée.",
+    "summary": "« Archiver maintenant » parcourt tous les dossiers d’arrivée Betclic configurés et leurs sous-dossiers. SpinTracker crée un ZIP sans doublons par jour de jeu et laisse les ZIP d’origine à leur place.",
+    "helpTitle": "Comment fonctionne l’archivage Betclic ?",
+    "help": {
+      "folders": {
+        "title": "Quels dossiers choisir ?",
+        "body": "Déposez les ZIP téléchargés dans le dossier d’arrivée, par défaut Documents/Betclic. Les ZIP journaliers sont enregistrés séparément, par défaut dans Documents/Betclic archive. Le dossier d’archives ne doit ni contenir un dossier surveillé, ni se trouver à l’intérieur de l’un d’eux."
+      },
+      "archive": {
+        "title": "Que conserve SpinTracker ?",
+        "body": "Les mains sont classées par date de jeu, avec un ZIP Betclic par jour, par exemple 2026/12/20/2026-12-20.zip. Si le ZIP du jour existe déjà, seules les mains qui y manquent sont ajoutées. Les mains déjà présentes dans l’historique SpinTracker ne sont pas importées une deuxième fois."
+      },
+      "modes": {
+        "title": "Quand l’archivage se lance-t-il ?",
+        "body": "« Archiver maintenant » relit tous les ZIP d’origine, même déjà traités ou si l’import automatique est désactivé. En mode automatique, les ZIP inchangés sont ignorés et le bilan ne s’affiche qu’en cas de changement ou de problème. Pour traiter les nouveaux ZIP à leur arrivée, activez l’import automatique en haut de la page et l’archivage automatique Betclic. Avec l’import automatique seul, SpinTracker importe les mains sans créer de ZIP journalier."
+      },
+      "safety": {
+        "title": "Que deviennent les ZIP d’origine ?",
+        "body": "Par défaut, ils restent dans le dossier d’arrivée. Si vous choisissez la mise à la corbeille, seuls les ZIP dont l’archivage et l’import sont vérifiés y sont déplacés. Aucun ZIP n’est supprimé définitivement et les archives journalières sont conservées."
+      }
+    },
     "title": "Bilan des archives Betclic",
     "working": "Archivage des mains Betclic…",
     "progress": "ZIP {{current}} sur {{total}} · {{file}}",
     "noDays": "Aucun jour archivé",
     "archived": "Mains ajoutées aux archives",
+    "renamed": "Archives journalières renommées",
     "imported": "Mains importées",
     "duplicates": "Doublons écartés des archives",
     "alreadyImported": "Déjà en base",
-    "trashed": "ZIP d’origine mis à la corbeille",
     "issues": "ZIP à vérifier",
     "issue": "{{file}} — {{reason}}",
     "invalidId": "Identifiant Betclic manquant ou illisible. Original conservé.",
@@ -103,12 +124,17 @@
     "database": "Main différente en base ou import non vérifié. Original conservé.",
     "review": "Original conservé. Vérifiez le ZIP, les dates, les identifiants et les conflits de versions.",
     "protected": "Chemin protégé. Original conservé.",
-    "trashFailed": "Archivage et import vérifiés. Impossible de mettre l’original à la corbeille.",
     "inputMissing": "Configurez un dossier d’arrivée Betclic existant.",
     "archiveMissing": "Configurez un dossier d’archives journalières existant.",
     "overlap": "Choisissez un dossier d’archives distinct, sans lien de parenté avec les dossiers surveillés.",
     "busy": "Un autre traitement Betclic est en cours.",
-    "unavailable": "Opération indisponible. Vérifiez vos dossiers et la base active."
+    "unavailable": "Opération indisponible. Vérifiez vos dossiers et la base active.",
+    "originalsKept": "Les ZIP d’origine sont restés dans le dossier d’arrivée.",
+    "trashOriginals": "Mettre les ZIP d’origine à la corbeille après archivage",
+    "summaryWithTrash": "« Archiver maintenant » relit tous les ZIP d’origine, y compris dans les sous-dossiers. Chaque original va à la corbeille uniquement après vérification de son archivage et de son import.",
+    "trashed": "ZIP d’origine mis à la corbeille",
+    "trashFailed": "Archivage et import vérifiés, mais impossible de mettre le ZIP d’origine à la corbeille.",
+    "sourceChanged": "Le ZIP d’origine a changé après vérification et n’a pas été mis à la corbeille."
   },
   "auto_import": {
     "title": "Import automatique",

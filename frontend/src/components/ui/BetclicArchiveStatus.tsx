@@ -31,13 +31,20 @@ export default function BetclicArchiveStatus() {
         <>
           <p className="mb-3 text-gray-400">{report.days.length ? report.days.join(', ') : t('betclicArchive.noDays')}</p>
           <dl className="grid grid-cols-[1fr_auto] gap-1 tabular-nums">
-            {(['archived', 'imported', 'duplicates', 'alreadyImported', 'trashed'] as const).map(key => (
+            {(['archived', 'imported', 'duplicates', 'alreadyImported'] as const).map(key => (
               <div key={key} className="contents">
                 <dt>{t(`betclicArchive.${key}`)}</dt><dd>{report[key]}</dd>
               </div>
             ))}
+            {report.renamed > 0 && (
+              <><dt>{t('betclicArchive.renamed')}</dt><dd>{report.renamed}</dd></>
+            )}
+            {report.trashed > 0 && (
+              <><dt>{t('betclicArchive.trashed')}</dt><dd>{report.trashed}</dd></>
+            )}
             <dt>{t('betclicArchive.issues')}</dt><dd>{report.issues.length}</dd>
           </dl>
+          {report.trashed === 0 && <p className="mt-3 text-xs text-gray-400">{t('betclicArchive.originalsKept')}</p>}
           {report.issues.length > 0 && (
             <p className="mt-3 whitespace-pre-line break-words text-xs text-amber-400">
               {report.issues.map(([file, reason]) => t('betclicArchive.issue', { file, reason: t(`betclicArchive.${reason}`) })).join('\n')}

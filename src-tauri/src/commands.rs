@@ -115,6 +115,7 @@ pub async fn delete_all_hands(app: AppHandle, window: WebviewWindow) -> Value {
     if let Some(denied) = main_window_only(&window) {
         return denied;
     }
+    let _guard = autoimport::archive::JOB.lock().await;
     api::call(&app, "POST", "/db/delete-all", Some(json!({}))).await
 }
 
@@ -163,11 +164,12 @@ pub async fn archive_betclic_now(app: AppHandle, window: WebviewWindow) -> Value
 #[tauri::command]
 pub fn auto_import_set(
     app: AppHandle, window: WebviewWindow, enabled: bool, folders: Vec<WatchedFolder>, archive_folder: String, archive_auto: bool,
+    archive_trash_originals: Option<bool>,
 ) -> Value {
     if let Some(denied) = main_window_only(&window) {
         return denied;
     }
-    autoimport::set(&app, enabled, folders, archive_folder, archive_auto)
+    autoimport::set(&app, enabled, folders, archive_folder, archive_auto, archive_trash_originals.unwrap_or(false))
 }
 
 #[tauri::command]

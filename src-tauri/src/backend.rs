@@ -126,6 +126,8 @@ pub fn start(app: &AppHandle) {
             }
         };
         backfill(&app, &backend);
+        #[cfg(target_os = "linux")]
+        crate::autoimport::initialize_betclic_defaults(&app, &backend);
         state.set(Status::Ready(backend));
         log::info!("Backend ready");
     });

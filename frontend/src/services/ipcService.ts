@@ -204,8 +204,8 @@ export const ipcService = {
     normalizeCleanZipResult(await command<unknown>('clean_betclic_zips', { title, saveTitle })),
   importHandHistory: () => command<ApiResult>('import_hand_history'),
   getAutoImport: () => command<ApiResult>('auto_import_get'),
-  setAutoImport: (enabled: boolean, folders: AutoImportFolder[], archiveFolder: string, archiveAuto: boolean) =>
-    command<ApiResult>('auto_import_set', { enabled, folders, archiveFolder, archiveAuto }),
+  setAutoImport: (enabled: boolean, folders: AutoImportFolder[], archiveFolder: string, archiveAuto: boolean, archiveTrashOriginals: boolean) =>
+    command<ApiResult>('auto_import_set', { enabled, folders, archiveFolder, archiveAuto, archiveTrashOriginals }),
   archiveBetclicNow: async () => normalizeArchiveResult(await command<unknown>('archive_betclic_now')),
   onArchiveProgress: (callback: (progress: ArchiveProgress) => void) => subscribe('betclic-archive-progress', callback),
   onArchiveFinished: (callback: (result: ArchiveResult) => void) =>

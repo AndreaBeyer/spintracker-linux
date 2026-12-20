@@ -11,7 +11,7 @@ const WATCHABLE_ROOMS = ['Winamax', 'Unibet', 'Betclic'] as const
 export default function AutoImportCard() {
   const { t } = useTranslation()
   const notify = useNotificationStore()
-  const { enabled, folders, detected, status, loaded, load, save, archiveFolder, archiveAuto, archiveProgress, cleanNow } = useAutoImportStore()
+  const { enabled, folders, detected, status, loaded, load, save, archiveFolder, archiveAuto, archiveTrashOriginals, archiveTrashAvailable, archiveProgress, cleanNow } = useAutoImportStore()
   const [saving, setBusy] = useState(false)
   const busy = saving || !!archiveProgress
 
@@ -20,10 +20,11 @@ export default function AutoImportCard() {
   }, [load])
 
   const persist = async (nextEnabled: boolean, nextFolders: AutoImportFolder[], destination = archiveFolder,
-    automatic = archiveAuto && nextFolders.some(folder => folder.room === 'Betclic')) => {
+    automatic = archiveAuto && nextFolders.some(folder => folder.room === 'Betclic'),
+    trashOriginals = archiveTrashOriginals && nextFolders.some(folder => folder.room === 'Betclic')) => {
     setBusy(true)
     try {
-      const error = await save(nextEnabled, nextFolders, destination, automatic)
+      const error = await save(nextEnabled, nextFolders, destination, automatic, trashOriginals)
       if (error) notify.addNotification({ type: 'error', title: t('common.error'), message: t(`betclicArchive.${error}`) })
     } finally {
       setBusy(false)
@@ -62,17 +63,22 @@ export default function AutoImportCard() {
 
         {WATCHABLE_ROOMS.map((room) => (
           <div key={room} className="border-t border-dark-200 pt-3">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-gray-200">{room}</p>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p className="text-sm font-medium text-gray-200">{room}</p>
+                {room === 'Betclic' && (
+                  <p className="mt-1 text-xs text-gray-400">{t('betclicArchive.inputHint')}</p>
+                )}
+              </div>
               <div className="flex flex-wrap gap-2">
                 {room === 'Betclic' && (
-                  <button className="btn-secondary" disabled={!loaded || busy} onClick={() => void cleanNow()}>
+                  <button className="btn-secondary" disabled={!loaded || busy} aria-describedby="betclic-cleanup-summary" onClick={() => void cleanNow()}>
                     {t('betclicArchive.cleanNow')}
                   </button>
                 )}
                 <button className="btn-secondary flex items-center gap-2" disabled={!loaded || busy} onClick={() => void addFolder(room)}>
                   <FolderOpen className="w-4 h-4" />
-                  {t('auto_import.choose_folder')}
+                  {t(room === 'Betclic' ? 'betclicArchive.chooseInput' : 'auto_import.choose_folder')}
                 </button>
               </div>
             </div>
@@ -102,7 +108,28 @@ export default function AutoImportCard() {
                   <input type="checkbox" className="h-4 w-4" checked={archiveAuto} disabled={!loaded || busy}
                     onChange={event => void persist(enabled, folders, archiveFolder, event.target.checked)} />
                 </label>
-                <p className="text-xs text-gray-400">{t('betclicArchive.hint')}</p>
+                {archiveTrashAvailable && (
+                  <label className="flex items-center justify-between gap-4">
+                    <span>{t('betclicArchive.trashOriginals')}</span>
+                    <input type="checkbox" className="h-4 w-4 shrink-0" checked={archiveTrashOriginals}
+                      disabled={!loaded || busy || !archiveFolder || !folders.some(folder => folder.room === 'Betclic')}
+                      onChange={event => void persist(enabled, folders, archiveFolder, archiveAuto, event.target.checked)} />
+                  </label>
+                )}
+                <p id="betclic-cleanup-summary" className="rounded-md border border-dark-200 px-3 py-2 text-sm text-gray-200">
+                  {t(archiveTrashOriginals ? 'betclicArchive.summaryWithTrash' : 'betclicArchive.summary')}
+                </p>
+                <details className="rounded-md border border-dark-200 px-3 py-2">
+                  <summary className="cursor-pointer font-medium text-gray-200">{t('betclicArchive.helpTitle')}</summary>
+                  <dl className="mt-3 space-y-3 text-xs leading-relaxed text-gray-300">
+                    {(['folders', 'archive', 'modes', 'safety'] as const).map(topic => (
+                      <div key={topic}>
+                        <dt className="font-medium text-gray-200">{t(`betclicArchive.help.${topic}.title`)}</dt>
+                        <dd className="mt-0.5">{t(`betclicArchive.help.${topic}.body`)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </details>
               </div>
             )}
             {room === 'Unibet' && added.every((f) => f.room !== 'Unibet') && detected.every((d) => d.room !== 'Unibet') && (

@@ -7,10 +7,11 @@ export interface ArchiveProgress {
 export interface ArchiveReport {
   days: string[]
   archived: number
+  renamed: number
+  trashed: number
   imported: number
   duplicates: number
   alreadyImported: number
-  trashed: number
   issues: [string, string][]
 }
 
@@ -22,7 +23,7 @@ export function normalizeArchiveResult(raw: unknown): ArchiveResult {
   if ('error' in raw && typeof raw.error === 'string') return { error: raw.error }
   if (!('report' in raw) || !raw.report || typeof raw.report !== 'object') return failure
   const report = raw.report as ArchiveReport
-  const counts = [report.archived, report.imported, report.duplicates, report.alreadyImported, report.trashed]
+  const counts = [report.archived, report.renamed, report.trashed, report.imported, report.duplicates, report.alreadyImported]
   if (!counts.every(n => Number.isSafeInteger(n) && n >= 0)
     || !Array.isArray(report.days) || !report.days.every(day => typeof day === 'string')
     || !Array.isArray(report.issues) || !report.issues.every(pair => Array.isArray(pair)

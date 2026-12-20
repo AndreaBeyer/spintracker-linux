@@ -52,6 +52,7 @@ const MIGRATIONS: &[Migration] = &[
     migration!(202611200004, "AddTrainingCards", "202611200004_training_cards.sql"),
     migration!(202611200005, "AddRangeCheckOpponent", "202611200005_range_check_opponent.sql"),
     migration!(202612200001, "RefreshRangesAfterForcedAllInPosts", "202612200001_refresh_forced_all_in_range_checks.sql"),
+    migration!(202612200002, "BetclicArchiveFiles", "202612200002_betclic_archive_files.sql"),
 ];
 
 /// Applies the missing migrations in numeric version order (like FluentMigrator).
@@ -232,7 +233,7 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(run(&mut conn).unwrap(), 20);
+        assert_eq!(run(&mut conn).unwrap(), 21);
         // Existing data survives and the `room` backfill runs.
         let room: Option<String> = conn
             .query_row("SELECT room FROM players WHERE name = 'hero'", [], |r| r.get(0))

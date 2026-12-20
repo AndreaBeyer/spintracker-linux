@@ -51,6 +51,8 @@ struct DatabaseSettings {
     archive_folder: String,
     #[serde(default)]
     archive_auto: bool,
+    #[serde(default)]
+    archive_trash_originals: bool,
     enabled: bool,
     folders: Vec<WatchedFolder>,
 }
@@ -168,6 +170,55 @@ fn first_run_settings() -> DatabaseSettings {
     DatabaseSettings { enabled: true, ..DatabaseSettings::default() }
 }
 
+/// Use the desktop user's Documents folder, not the package install location.
+#[cfg(target_os = "linux")]
+pub(crate) fn initialize_betclic_defaults(app: &AppHandle, backend: &Backend) {
+    let result = (|| -> Result<(), String> {
+        let Some(id) = active_database_id(backend) else { return Ok(()) };
+        let mut config = match fs::read_to_string(config_path(app)) {
+            Ok(text) => serde_json::from_str::<Config>(&text).map_err(|err| err.to_string())?,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Config::default(),
+            Err(err) => return Err(err.to_string()),
+        };
+        // These are installation defaults, not a migration of previously chosen paths.
+        if !config.databases.is_empty() {
+            return Ok(());
+        }
+        let documents = app.path().document_dir().map_err(|err| err.to_string())?;
+        let settings = default_betclic_paths(&documents).map_err(|err| err.to_string())?;
+        archive::validate_settings(app, &settings).map_err(str::to_owned)?;
+        config.databases.insert(id, settings);
+        save_config(app, &config)
+    })();
+    if let Err(err) = result {
+        log::warn!("[auto-import] Could not initialize default Betclic folders: {err}");
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn default_betclic_paths(documents: &Path) -> std::io::Result<DatabaseSettings> {
+    if !documents.is_absolute() {
+        return Err(std::io::Error::other("Expected an absolute Documents path"));
+    }
+    let input = documents.join("Betclic");
+    let archive = documents.join("Betclic archive");
+    for folder in [&input, &archive] {
+        match fs::symlink_metadata(folder) {
+            Ok(metadata) if metadata.is_dir() => {}
+            Ok(_) => return Err(std::io::Error::other("A default Betclic path is not a real directory")),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => fs::create_dir_all(folder)?,
+            Err(err) => return Err(err),
+        }
+    }
+    Ok(DatabaseSettings {
+        folders: vec![WatchedFolder { room: "Betclic".into(), path: input.to_string_lossy().into_owned() }],
+        archive_folder: archive.to_string_lossy().into_owned(),
+        // A fresh Linux setup archives incoming exports but leaves the originals in place.
+        archive_auto: true,
+        ..first_run_settings()
+    })
+}
+
 /// The folders added by hand plus the ones found on this computer, each once.
 fn all_folders(added: &[WatchedFolder], detected: Vec<WatchedFolder>) -> Vec<WatchedFolder> {
     let mut folders = added.to_vec();
@@ -236,12 +287,14 @@ pub fn get(app: &AppHandle) -> Value {
         "folders": settings.folders,
         "archiveFolder": settings.archive_folder,
         "archiveAuto": settings.archive_auto,
+        "archiveTrashOriginals": settings.archive_trash_originals,
+        "archiveTrashAvailable": cfg!(target_os = "linux"),
         "detected": detect_folders(app),
         "status": status,
     })
 }
 
-pub fn set(app: &AppHandle, enabled: bool, folders: Vec<WatchedFolder>, archive_folder: String, archive_auto: bool) -> Value {
+pub fn set(app: &AppHandle, enabled: bool, folders: Vec<WatchedFolder>, archive_folder: String, archive_auto: bool, archive_trash_originals: bool) -> Value {
     let Ok(_guard) = archive::JOB.try_lock() else { return json!({ "success": false, "error": "busy" }) };
     let folders = match validate(folders) {
         Ok(folders) => folders,
@@ -254,13 +307,16 @@ pub fn set(app: &AppHandle, enabled: bool, folders: Vec<WatchedFolder>, archive_
         return json!({ "success": false, "message": "No active database." });
     };
     let mut config = load_config(app);
-    let settings = DatabaseSettings { enabled, folders, archive_folder, archive_auto };
-    if settings.archive_auto && !settings.folders.iter().any(|folder| folder.room == "Betclic") {
+    let settings = DatabaseSettings {
+        enabled, folders, archive_folder, archive_auto,
+        archive_trash_originals: cfg!(target_os = "linux") && archive_trash_originals,
+    };
+    if (settings.archive_auto || settings.archive_trash_originals) && !settings.folders.iter().any(|folder| folder.room == "Betclic") {
         return json!({ "success": false, "error": "inputMissing" });
     }
     let folder_changed = config.databases.get(&id).map(|s| s.archive_folder.as_str()).unwrap_or_default()
         != settings.archive_folder;
-    if settings.archive_auto || (folder_changed && !settings.archive_folder.is_empty()) || Path::new(&settings.archive_folder).is_dir() {
+    if settings.archive_auto || settings.archive_trash_originals || (folder_changed && !settings.archive_folder.is_empty()) || Path::new(&settings.archive_folder).is_dir() {
         if let Err(error) = archive::validate_settings(app, &settings) {
             return json!({ "success": false, "error": error });
         }
@@ -534,7 +590,6 @@ impl Worker {
             self.pending.remove(path);
         }
 
-        self.set_status(State::Importing, None);
         let (mut hands, mut files) = (0usize, 0usize);
         let mut failure = None;
         // A setting can change between the event and the reload message.
@@ -558,6 +613,10 @@ impl Worker {
                 self.attempted.retain(|path, _| path.exists());
             }
         }
+        if due.is_empty() {
+            return;
+        }
+        self.set_status(State::Importing, None);
         for path in due {
             if !path.is_file() {
                 continue;
@@ -609,6 +668,37 @@ impl Worker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn default_betclic_folders_enable_archiving_but_keep_the_originals() {
+        let root = tempfile::tempdir().unwrap();
+        let docs = root.path().join("Localized Documents");
+        let settings = default_betclic_paths(&docs).unwrap();
+        let upload = docs.join("Betclic");
+        let archive = docs.join("Betclic archive");
+        assert!(upload.is_dir() && archive.is_dir());
+        assert_eq!(settings.folders, [WatchedFolder {
+            room: "Betclic".into(), path: upload.to_string_lossy().into_owned()
+        }]);
+        assert_eq!(Path::new(&settings.archive_folder), archive);
+        assert!(settings.enabled && settings.archive_auto);
+        assert!(!settings.archive_trash_originals);
+
+        let previous = archive.join("existing.zip");
+        fs::write(&previous, b"existing archive").unwrap();
+        default_betclic_paths(&docs).unwrap();
+        assert_eq!(fs::read(previous).unwrap(), b"existing archive");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn default_betclic_folders_do_not_follow_redirected_paths() {
+        let root = tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink(root.path(), root.path().join("Betclic")).unwrap();
+        assert!(default_betclic_paths(root.path()).is_err());
+        assert!(!root.path().join("Betclic archive").exists());
+    }
 
     #[test]
     fn only_existing_absolute_folders_of_watchable_rooms_are_accepted() {
