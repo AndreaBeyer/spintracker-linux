@@ -17,6 +17,8 @@ import { formatCurrency, formatDate } from '@/utils/formatters'
 import { heroRoomOf, selectedHeroNames, toggleHero } from '@/utils/heroNames'
 import { displayPlayerName } from '@/utils/playerName'
 
+const FILTER_LABEL = 'text-[11px] uppercase tracking-[.06em] text-gray-500'
+const FILTER_SEPARATOR = 'mx-1.5 h-[22px] w-px bg-dark-200'
 const RECENT_SESSIONS_SHOWN = 5
 const PLAYER_LIST_LIMIT = 500
 const PLAYER_SEARCH_DELAY_MS = 200
@@ -410,7 +412,7 @@ export default function Header() {
 
       {!hideFilters && (
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-dark-200 bg-dark-500 px-6 py-2.5">
-          <span className="text-[11px] uppercase tracking-[.06em] text-gray-500">{t('header.buy_in')}</span>
+          <span className={FILTER_LABEL}>{t('header.buy_in')}</span>
           <button type="button" className={clsx('pill', filters.buyIn === 'all' && 'active')} onClick={() => filters.setBuyIn('all')}>
             {t('dashboard.filters.all')} Buy-ins
           </button>
@@ -420,9 +422,9 @@ export default function Header() {
             </button>
           ))}
 
-          <span className="mx-1.5 h-[22px] w-px bg-dark-200" />
+          <span className={FILTER_SEPARATOR} />
 
-          <span className="text-[11px] uppercase tracking-[.06em] text-gray-500">{t('header.period')}</span>
+          <span className={FILTER_LABEL}>{t('header.period')}</span>
           {mainDateFilters.map((f) => (
             <button key={f.id} type="button" className={clsx('pill', filters.dateRange === f.id && 'active')} onClick={() => { filters.setDateRange(f.id); setDateMenu(null) }}>
               {f.label}
@@ -501,8 +503,9 @@ export default function Header() {
           </div>
 
           {pathname === '/' && (
-            <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs text-gray-400" title={t('dashboard.tables_hint')}>
-              {t('dashboard.simultaneous_tables')}
+            <label className="flex shrink-0 items-center gap-2 whitespace-nowrap" title={t('dashboard.tables_hint')}>
+              <span className={FILTER_SEPARATOR} />
+              <span className={FILTER_LABEL}>{t('common.table')}</span>
               <select
                 className="select h-8 w-[76px] rounded-full pl-2 pr-5 text-xs"
                 value={filters.simultaneousTables ?? ''}
