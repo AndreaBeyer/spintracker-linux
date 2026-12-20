@@ -51,7 +51,7 @@ SpinTracker fonctionne sans Wine ni Windows. Le choix de l’environnement de je
 
 ### Betclic Poker — lanceur non officiel recommandé
 
-Sur Debian 13 (amd64), nous recommandons [Betclic Poker Linux](https://github.com/AndreaBeyer/Betclic-Poker-Linux), un lanceur non officiel distinct de SpinTracker. Au premier lancement, cliquez sur **Télécharger Betclic**. Le lanceur récupère le logiciel Windows officiel directement auprès de Betclic et configure sa propre copie de Wine. Inutile d’installer Wine séparément ou de configurer une machine virtuelle Windows.
+Sur Linux (amd64), nous recommandons [Betclic Poker Linux](https://github.com/AndreaBeyer/Betclic-Poker-Linux), un lanceur non officiel distinct de SpinTracker. Au premier lancement, cliquez sur **Télécharger Betclic**. Le lanceur récupère le logiciel Windows officiel directement auprès de Betclic et configure sa propre copie de Wine. Inutile d’installer Wine séparément ou de configurer une machine virtuelle Windows.
 
 Après votre session, exportez vos historiques depuis Betclic et déposez les ZIP dans le dossier Betclic surveillé par SpinTracker. SpinTracker n’installe ni ne lance le logiciel de poker.
 
