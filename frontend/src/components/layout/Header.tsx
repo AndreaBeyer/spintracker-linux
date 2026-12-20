@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import clsx from 'clsx'
@@ -27,6 +27,93 @@ const PLAYER_SEARCH_DELAY_MS = 200
 function formatTime(dateStr: string | null | undefined): string {
   if (!dateStr) return '—'
   return new Date(dateStr).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+}
+
+const menuPanel = 'absolute top-full mt-1.5 z-50 flex flex-col rounded-[10px] border border-dark-200 bg-dark-300 shadow-xl'
+const menuItem = (active: boolean) =>
+  clsx('px-3 py-2 text-sm cursor-pointer hover:bg-dark-400 flex items-center justify-between rounded-md', active ? 'bg-primary-500/10 text-primary-400' : 'text-gray-300')
+
+const TABLE_OPTIONS = [null, 1, 2, 3, 4, 5, 6]
+
+function TableFilter() {
+  const { t } = useTranslation()
+  const value = useFilterStore((state) => state.simultaneousTables)
+  const select = useFilterStore((state) => state.setSimultaneousTables)
+  const listId = useId()
+  const [cursor, setCursor] = useState<number | null>(null)
+  const selected = TABLE_OPTIONS.indexOf(value)
+  const label = (count: number | null) =>
+    count === null ? t('dashboard.all_tables') : count === 6 ? t('dashboard.six_plus') : String(count)
+
+  function choose(index: number) {
+    select(TABLE_OPTIONS[index])
+    setCursor(null)
+  }
+
+  return (
+    <div className="flex shrink-0 items-center gap-2 whitespace-nowrap" title={t('dashboard.tables_hint')}>
+      <span className={FILTER_SEPARATOR} />
+      <label htmlFor={listId + '-trigger'} className={FILTER_LABEL}>{t('common.table')}</label>
+      <div className="relative">
+        <button
+          id={listId + '-trigger'}
+          type="button"
+          role="combobox"
+          aria-expanded={cursor !== null}
+          aria-controls={cursor !== null ? listId : undefined}
+          aria-activedescendant={cursor !== null ? listId + '-' + cursor : undefined}
+          className="select h-8 w-[76px] rounded-full pl-2 pr-5 text-left text-xs"
+          onClick={(event) => {
+            // WebKit does not focus buttons on mouse clicks by default.
+            event.currentTarget.focus()
+            setCursor(cursor === null ? selected : null)
+          }}
+          onBlur={() => setCursor(null)}
+          onKeyDown={(event) => {
+            const last = TABLE_OPTIONS.length - 1
+            switch (event.key) {
+              case 'ArrowDown': setCursor(cursor === null ? selected : Math.min(last, cursor + 1)); break
+              case 'ArrowUp': setCursor(cursor === null ? selected : Math.max(0, cursor - 1)); break
+              case 'Home': setCursor(0); break
+              case 'End': setCursor(last); break
+              case 'Escape': setCursor(null); break
+              case 'Enter':
+              case ' ':
+                if (cursor === null) setCursor(selected)
+                else choose(cursor)
+                break
+              default: {
+                const match = TABLE_OPTIONS.findIndex((count) => label(count).toLowerCase().startsWith(event.key.toLowerCase()))
+                if (match < 0 || event.ctrlKey || event.metaKey || event.altKey) return
+                if (cursor === null) choose(match)
+                else setCursor(match)
+              }
+            }
+            event.preventDefault()
+          }}
+        >
+          {label(value)}
+        </button>
+        {cursor !== null && (
+          <div id={listId} role="listbox" aria-label={t('common.table')} className={clsx(menuPanel, 'left-0 min-w-full w-max p-1')}>
+            {TABLE_OPTIONS.map((count, index) => (
+              <div
+                key={count ?? 'all'}
+                id={listId + '-' + index}
+                role="option"
+                aria-selected={value === count}
+                className={clsx(menuItem(value === count), cursor === index && 'ring-1 ring-inset ring-primary-500/50')}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => choose(index)}
+              >
+                {label(count)}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
 }
 
 function Dot() {
@@ -187,9 +274,6 @@ export default function Header() {
     notifications.addNotification({ type: 'info', message: t('header.data_refreshed') })
   }
 
-  const menuPanel = 'absolute top-full mt-1.5 z-50 flex flex-col rounded-[10px] border border-dark-200 bg-dark-300 shadow-xl'
-  const menuItem = (active: boolean) =>
-    clsx('px-3 py-2 text-sm cursor-pointer hover:bg-dark-400 flex items-center justify-between rounded-md', active ? 'bg-primary-500/10 text-primary-400' : 'text-gray-300')
   const toggleDateMenu = (menu: 'session' | 'custom') => setDateMenu(dateMenu === menu ? null : menu)
 
   return (
@@ -505,20 +589,7 @@ export default function Header() {
           </div>
 
           {(pathname === '/' || (pathname === '/hands' && showingSpins)) && (
-            <label className="flex shrink-0 items-center gap-2 whitespace-nowrap" title={t('dashboard.tables_hint')}>
-              <span className={FILTER_SEPARATOR} />
-              <span className={FILTER_LABEL}>{t('common.table')}</span>
-              <select
-                className="select h-8 w-[76px] rounded-full pl-2 pr-5 text-xs"
-                value={filters.simultaneousTables ?? ''}
-                onChange={(event) => filters.setSimultaneousTables(Number(event.target.value) || null)}
-              >
-                <option value="">{t('dashboard.all_tables')}</option>
-                {[1, 2, 3, 4, 5, 6].map((count) => (
-                  <option key={count} value={count}>{count === 6 ? t('dashboard.six_plus') : count}</option>
-                ))}
-              </select>
-            </label>
+            <TableFilter />
           )}
 
           <div className="flex-1" />
