@@ -10,6 +10,37 @@ SpinTracker fonctionne nativement sous Linux. Importez vos historiques de Spin &
 
 Le paquet x86-64 a été compilé sous Ubuntu 24.04 et testé sous Debian 13. Il devrait également fonctionner sous Ubuntu 24.04 LTS et sur d’autres distributions récentes dérivées de Debian ou d’Ubuntu. Ces configurations n’ont pas été testées.
 
+## Différences avec la version Windows
+
+Ce comparatif porte sur [SpinTracker pour Linux 1.6.4](https://github.com/AndreaBeyer/spintracker-linux/releases/tag/v1.6.4) et la version originale [SpinTracker pour Windows 1.6.0](https://github.com/florentvdry/spintracker/releases/tag/v1.6.0). Les deux permettent d’analyser ses sessions, de rejouer ses mains et d’étudier ses ranges. Pour les détails techniques, voir le [comparatif complet du code](https://github.com/AndreaBeyer/spintracker-linux/compare/6bc4818...v1.6.4).
+
+### Installation et prise en charge de Linux
+
+- **Application native Linux :** SpinTracker utilise WebKitGTK et fonctionne sans Wine, sans machine virtuelle Windows et sans Microsoft Edge WebView2. Le paquet `.deb` amd64 a été testé sur Debian 13.
+- **Mises à jour signées :** La version Linux vérifie les mises à jour au démarrage et depuis **Paramètres → À propos**. Elle récupère les paquets Linux de ce fork, pas les installateurs Windows.
+- **Pas de HUD en direct sous Linux :** L’onglet HUD est masqué. Si la dernière vue enregistrée était le HUD, l’application ouvre le tableau de bord. La version Windows d’origine prend en charge le HUD en direct sur Winamax et Unibet.
+- **Identité visuelle Linux :** Le pingouin Tux distingue le fork dans l’icône, la barre de navigation et l’écran de démarrage.
+
+### Import et comptes
+
+- **Import automatique des sous-dossiers :** SpinTracker surveille les sous-dossiers pour les historiques texte Winamax et Unibet et les archives ZIP Betclic. Il faut toujours exporter les archives depuis Betclic, mais plus besoin de les décompresser ni de les importer à la main.
+- **Plusieurs comptes Héro :** Cumulez les résultats de vos propres comptes sur différentes salles, repérez-les grâce à leur logo et retrouvez votre sélection au prochain lancement.
+
+### Tableau de bord et historique
+
+- **Tables simultanées :** Le menu **TABLE**, assorti au thème, filtre les Spins selon le nombre maximal de tables actives en même temps, de **1** à **6+**. Les Spins dont la durée est inconnue figurent uniquement dans **Toutes**.
+- **ROI et EV :** Comparez le ROI effectif et le ROI ajusté (EV) dans une même carte. L’EV nette théorique par Spin est un indicateur distinct. Des séparateurs verticaux distinguent les chiffres dans les cartes de ROI, par jour et par heure.
+- **Moyennes par jour et par heure :** Consultez le nombre moyen de Spins, le gain net et le gain attendu (EV) par jour joué et par heure.
+- **Graphique en euros :** Comparez le gain net et l’EV cumulés par date ou par tournoi, toutes positions confondues. Le filtre de position s’applique uniquement au graphique en jetons.
+- **Sessions et dates :** Faites défiler les dix dernières sessions. La période **Tout** apparaît en premier, **Hier** est accessible en un clic et les dates couvrent des journées entières en heure locale.
+- **Multiplicateurs :** Cliquez sur un multiplicateur pour ouvrir les Spins correspondants dans **Historique**, sans perdre les filtres de compte, de période, de buy-in et de nombre de tables.
+
+### Analyse des joueurs
+
+- **Statistiques par position :** Comparez les chiffres préflop par position à trois joueurs et en heads-up. Les chiffres postflop et à l’abattage sont regroupés et leur périmètre est indiqué. Le profil et le joueur sélectionnés sont plus lisibles sur fond sombre.
+- **Étiquettes des joueurs :** Rétablissez la détection automatique des réguliers après avoir classé un joueur manuellement.
+- **Ouvertures au bouton :** Consultez les limps et les relances d’ouverture séparément pour chaque salle. Le badge **Récréatif probable** s’affiche à partir de 50 occasions au bouton en pot non ouvert, à trois joueurs et entre 15 et 25 grosses blindes effectives, avec au moins 20 % de limps et plus de limps que de relances. Les folds comptent comme des occasions et les tapis d’ouverture comme des relances. C’est un indicateur d’après-session, pas un jugement sur le niveau du joueur. Il ne modifie pas les étiquettes manuelles.
+
 ## Jouer au poker sous Linux
 
 SpinTracker fonctionne sans Wine ni Windows. Le choix de l’environnement de jeu dépend du logiciel de votre salle de poker.
