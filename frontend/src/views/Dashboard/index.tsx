@@ -111,17 +111,6 @@ export default function Dashboard() {
         </div>
         <LoadingOverlay loading={isLoading} className="ml-auto min-w-0">
           <div role="group" aria-label={t('dashboard.averages')} className="flex flex-wrap justify-end gap-3">
-            <Card className="min-w-0">
-              <div className="flex flex-wrap gap-x-5 gap-y-2">
-                <HeroStat label={t('dashboard.win_rate') + rangeLabel} value={`${winRate.toFixed(2)} %`} />
-                <HeroStat label={t('common.tournaments')} value={(stats.total_tournaments || 0).toLocaleString()} />
-                <HeroStat
-                  label={t('dashboard.chips_ev_avg')}
-                  value={(stats.avg_chips_ev || 0).toLocaleString()}
-                  tone={(stats.avg_chips_ev || 0) >= 0 ? 'positive' : 'negative'}
-                />
-              </div>
-            </Card>
             <RangeAdherenceCard />
             <Card>
               <dl className="flex gap-5 whitespace-nowrap">
@@ -194,7 +183,18 @@ export default function Dashboard() {
               </div>
               {unpriced > 0 && <p className="mt-2 max-w-md text-xs text-gray-500">{t('dashboard.unpriced_note', { count: unpriced })}</p>}
             </div>
-            <ChipVariance residuals={stats.chip_residuals} volume={stats.total_tournaments} totalEv={stats.total_ev} />
+            <div className="flex min-w-0 flex-col gap-2">
+              <div className="flex flex-wrap gap-x-5 gap-y-2">
+                <HeroStat label={t('dashboard.win_rate') + rangeLabel} value={`${winRate.toFixed(2)} %`} />
+                <HeroStat label={t('common.tournaments')} value={(stats.total_tournaments || 0).toLocaleString()} />
+                <HeroStat
+                  label={t('dashboard.chips_ev_avg')}
+                  value={(stats.avg_chips_ev || 0).toLocaleString()}
+                  tone={(stats.avg_chips_ev || 0) >= 0 ? 'positive' : 'negative'}
+                />
+              </div>
+              <ChipVariance residuals={stats.chip_residuals} volume={stats.total_tournaments} totalEv={stats.total_ev} />
+            </div>
           </div>
           </LoadingOverlay>
 
