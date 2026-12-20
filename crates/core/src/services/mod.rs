@@ -1,6 +1,7 @@
 //! Application logic built on the parsers, the engines and the repositories.
 
 pub mod analysis;
+pub mod button_open;
 pub mod custom_stats;
 pub mod hud;
 pub mod importer;

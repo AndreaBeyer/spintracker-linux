@@ -59,6 +59,41 @@ pub fn players_overview(conn: &Connection, q: &PlayersQuery) -> Result<Vec<Value
     Ok(rows)
 }
 
+/// Stream the visible accounts only. Keep the room even when no hand qualifies.
+pub fn visit_button_hands(
+    conn: &Connection,
+    ids: &[i64],
+    mut visit: impl FnMut(i64, &str, &str, [f64; 3], &str, &str),
+) -> Result<()> {
+    let mut stmt = conn.prepare(
+        "SELECT p.id, h.room, p.name, b.stack, s.stack, g.stack, h.blinds, h.preflop_action
+         FROM json_each(?1) ids
+         CROSS JOIN players p ON p.id = ids.value
+         CROSS JOIN player_hands b ON b.player_name = p.name
+         JOIN hands h ON h.id = b.hand_id
+         LEFT JOIN player_hands s ON s.hand_id = h.id AND s.position = 'SB'
+            AND b.position = 'BTN' AND h.player_count = 3
+            AND (SELECT COUNT(*) FROM player_hands x WHERE x.hand_id = h.id) = 3
+         LEFT JOIN player_hands g ON g.hand_id = s.hand_id AND g.position = 'BB'
+         WHERE trim(h.room) <> '' AND trim(p.name) <> ''",
+    )?;
+    let mut rows = stmt.query([serde_json::to_string(ids)?])?;
+    while let Some(row) = rows.next()? {
+        let stack = |i: usize| -> rusqlite::Result<f64> {
+            Ok(match row.get_ref(i)? {
+                rusqlite::types::ValueRef::Integer(n) => n as f64,
+                rusqlite::types::ValueRef::Real(n) => n,
+                _ => 0.0,
+            })
+        };
+        let text = |i: usize| -> rusqlite::Result<&str> {
+            Ok(row.get_ref(i)?.as_str().unwrap_or_default())
+        };
+        visit(row.get(0)?, text(1)?, text(2)?, [stack(3)?, stack(4)?, stack(5)?], text(6)?, text(7)?);
+    }
+    Ok(())
+}
+
 /// Players met by the hero, most frequent first.
 pub fn opponents_for_hero(conn: &Connection, hero_name: &str, limit: Option<i64>) -> Result<Vec<Value>> {
     let hero = hero_resolution_sql("@heroName");

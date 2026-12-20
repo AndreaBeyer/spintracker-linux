@@ -10,6 +10,7 @@ import { ipcService, type Json } from '@/services/ipcService'
 import { useFilterStore } from '@/stores/filterStore'
 import { useReplayerStore } from '@/stores/replayerStore'
 import { parseCards } from '@/utils/formatters'
+import { ButtonResults, useButtonReport } from './ButtonResults'
 import AliasManagement from './AliasManagement'
 import { logError } from '@/utils/log'
 import { selectedHeroNames } from '@/utils/heroNames'
@@ -75,7 +76,12 @@ export default function Players() {
   }, [players, searchTerm])
 
   const totalPages = Math.ceil(filteredPlayers.length / PAGE_SIZE)
-  const paginatedPlayers = filteredPlayers.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  const paginatedPlayers = useMemo(
+    () => filteredPlayers.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [filteredPlayers, page],
+  )
+  const aliases = useFilterStore((s) => s.aliases)
+  const { report, opponents } = useButtonReport(paginatedPlayers, heroName, aliases)
 
   const changeFilter = (next: RegFilter) => {
     setFilter(next)
@@ -232,6 +238,7 @@ export default function Players() {
                     <th className={clsx(headCell, 'text-left')}>{t('players.player')}</th>
                     <th className={clsx(headCell, 'text-right')}>{t('players.hands')}</th>
                     <th className={clsx(headCell, 'text-right')}>{t('players.profit')}</th>
+                    <th className={clsx(headCell, 'text-left')}>{t('players.button_open')}</th>
                     <th className={clsx(headCell, 'text-center')}>{t('players.type')}</th>
                     <th className={clsx(headCell, 'text-center')}>{t('players.auto_detected')}</th>
                     <th className={clsx(headCell, 'text-right')}>{t('players.actions')}</th>
@@ -254,6 +261,9 @@ export default function Players() {
                         <span className={clsx('font-mono text-sm font-medium', (player.total_profit || 0) >= 0 ? 'text-profit-positive' : 'text-profit-negative')}>
                           {(player.total_profit || 0) >= 0 ? '+' : ''}{(player.total_profit || 0).toFixed(0)}
                         </span>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-gray-400">
+                        {opponents.includes(player.id) && <ButtonResults id={player.id} report={report} />}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center">
                         <button

@@ -10,6 +10,8 @@ SpinTracker runs natively on Linux. Import your Spin & Go hand histories, review
 
 The x86-64 package was built on Ubuntu 24.04 and tested on Debian 13. It may also work on Ubuntu 24.04 LTS and other recent Debian or Ubuntu derivatives. These configurations have not been tested.
 
+The Players tab shows a post-session estimate for each room separately. It counts first decisions on the button in unopened three-handed pots at 15–25 effective big blinds, including folds. “Likely recreational” requires at least 50 opportunities, at least 20% open-limps and more limps than raises. Opening shoves count as raises. This indicator never changes player labels or HUD data.
+
 ## Playing poker on Linux
 
 SpinTracker needs neither Wine nor Windows. Your choice of setup depends on the poker client you use to play.

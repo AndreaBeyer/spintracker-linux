@@ -13,6 +13,15 @@ export interface ApiResult<T = Json> {
   [key: string]: Json
 }
 
+export interface ButtonReport {
+  rule: { minBB: number; maxBB: number; minimum: number; percent: number }
+  players: Record<number, {
+    room: string
+    probable: boolean | null
+    sample: { opportunities: number; limps: number; raises: number }
+  }[]>
+}
+
 export interface ImportProgress {
   stage: 'counting' | 'importing'
   filesProcessed: number
@@ -129,6 +138,7 @@ export const ipcService = {
 
   // Players
   getPlayers: (options: Json = {}) => backend('POST', '/db/players', options),
+  getButtonReport: (ids: number[]) => backend<ButtonReport>('POST', '/db/players/button-open', ids),
   getOpponents: (heroName: string | null, limit = 2000) =>
     backend('GET', `/db/opponents?heroName=${enc(heroName ?? '')}&limit=${enc(String(limit))}`),
   updatePlayerRegStatus: (playerId: number | string, isReg: boolean | null) =>

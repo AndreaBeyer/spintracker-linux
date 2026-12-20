@@ -322,6 +322,16 @@ impl Backend {
                 };
                 Response::data(Value::Array(player_queries::players_overview(&*conn()?, &q)?))
             }
+            ("POST", ["db", "players", "button-open"]) => {
+                let mut ids: Vec<i64> = r.body_as()?;
+                const MAX_PLAYERS: usize = 50;
+                if ids.len() > MAX_PLAYERS || ids.iter().any(|id| *id <= 0) {
+                    return Ok(Some(Response::failure(400, "Invalid player page")));
+                }
+                ids.sort_unstable();
+                ids.dedup();
+                Response::data(crate::services::button_open::report(&*conn()?, &ids)?)
+            }
             ("POST", ["db", "players", "sync"]) => {
                 players::update_player_stats(&*conn()?)?;
                 self.db.bump_data_version();
