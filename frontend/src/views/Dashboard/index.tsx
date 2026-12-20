@@ -183,7 +183,7 @@ export default function Dashboard() {
               </div>
               {unpriced > 0 && <p className="mt-2 max-w-md text-xs text-gray-500">{t('dashboard.unpriced_note', { count: unpriced })}</p>}
             </div>
-            <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex min-w-0 flex-col gap-3">
               <div className="flex flex-wrap gap-x-5 gap-y-2 xl:gap-x-10">
                 <HeroStat label={t('dashboard.win_rate') + rangeLabel} value={`${winRate.toFixed(2)} %`} />
                 <HeroStat label={t('common.tournaments')} value={(stats.total_tournaments || 0).toLocaleString()} />
@@ -193,6 +193,7 @@ export default function Dashboard() {
                   tone={(stats.avg_chips_ev || 0) >= 0 ? 'positive' : 'negative'}
                 />
               </div>
+              <div aria-hidden="true" className="h-px bg-white/[0.15]" />
               <ChipVariance residuals={stats.chip_residuals} volume={stats.total_tournaments} totalEv={stats.total_ev} />
             </div>
           </div>
