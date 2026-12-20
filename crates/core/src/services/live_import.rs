@@ -228,11 +228,11 @@ impl Importer {
             if let Some(e) = run.write_error {
                 return Err(e);
             }
-            if run.imported > 0 {
+            if run.written > 0 {
                 let names: Vec<String> = run.touched_players.into_iter().collect();
                 players::update_stats_for_players(&conn, &names)?;
             }
-            result.imported = run.imported;
+            result.imported = run.written;
             result.skipped = run.skipped;
         }
 

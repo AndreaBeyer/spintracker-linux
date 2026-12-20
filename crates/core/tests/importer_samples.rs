@@ -71,11 +71,75 @@ fn winamax_import_applies_summaries_and_is_idempotent() {
 
     // Importing again replaces the rows: nothing is duplicated.
     drop(conn);
-    let (again, _) = run(&f, &file);
-    assert_eq!(again.imported, summary.imported);
+    let (again, events) = run(&f, &file);
+    assert_eq!((again.imported, again.duplicates, again.skipped), (0, summary.imported, 0));
+    let last = events.last().unwrap();
+    assert_eq!((last.hands_imported, last.hands_duplicates, last.hands_skipped), (0, summary.imported, 0));
     let conn = f.db.conn().unwrap();
     assert_eq!(count(&conn, "SELECT COUNT(*) FROM hands") as usize, summary.imported);
     assert_eq!(count(&conn, "SELECT COUNT(*) FROM player_hands"), count(&conn, "SELECT COUNT(*) FROM hand_player_flags"));
+}
+
+#[test]
+fn manual_reimport_reports_all_307_existing_hands_after_enrichment() {
+    let f = fixture();
+    let text = std::fs::read_to_string(sample("Winamax", "20260415_Expresso(1096047576)_real_holdem_no-limit.txt")).unwrap();
+    let header = "Winamax Poker - Tournament";
+    let first = text.split(header).nth(1).unwrap();
+    let id = first.split("HandId: #").nth(1).unwrap().split_whitespace().next().unwrap();
+    let path = f._dir.path().join("history.txt");
+    let history: String = (1..=307).map(|n| format!("{header}{}", first.replace(id, &n.to_string()))).collect();
+    std::fs::write(&path, history).unwrap();
+    let import = || {
+        let results = f.importer.import_files(std::slice::from_ref(&path), &AtomicBool::new(false), |_, _| {}).unwrap();
+        results.into_iter().next().unwrap().unwrap()
+    };
+    assert_eq!(import().imported, 307);
+    f.db.conn().unwrap().execute("UPDATE hands SET blinds = ''", []).unwrap();
+    let summary = import();
+    assert_eq!((summary.imported, summary.duplicates, summary.skipped), (0, 307, 0));
+    assert_eq!(count(&f.db.conn().unwrap(), "SELECT COUNT(*) FROM hands WHERE blinds <> ''"), 307);
+}
+
+#[test]
+fn rolled_back_batch_never_reports_new_hands() {
+    let f = fixture();
+    let file = sample("Winamax", "20260415_Expresso(1096047576)_real_holdem_no-limit.txt");
+    f.db.conn().unwrap().execute_batch(
+        "CREATE TRIGGER stop_batch BEFORE INSERT ON hands
+         WHEN EXISTS (SELECT 1 FROM hands) BEGIN SELECT RAISE(ABORT, 'test rollback'); END;",
+    ).unwrap();
+    let mut events = Vec::new();
+    let result = f.importer.import_file(&file, &AtomicBool::new(false), |event| events.push(event));
+    assert!(result.unwrap_err().to_string().contains("test rollback"));
+    assert!(events.iter().all(|event| !event.success && event.hands_imported == 0));
+    assert_eq!(count(&f.db.conn().unwrap(), "SELECT COUNT(*) FROM hands"), 0);
+}
+
+#[test]
+fn mixed_import_counts_replacements_and_rejections_separately() {
+    let f = fixture();
+    let file = sample("Winamax", "20260415_Expresso(1096047576)_real_holdem_no-limit.txt");
+    let text = std::fs::read_to_string(file).unwrap();
+    let header = "Winamax Poker - Tournament";
+    let mut hands = text.split(header).skip(1);
+    let first = hands.next().unwrap();
+    let second = hands.next().unwrap();
+    let path = f._dir.path().join("mixed.txt");
+    std::fs::write(&path, format!("{header}{first}")).unwrap();
+    assert_eq!(run(&f, &path).0.imported, 1);
+
+    // Simulate a rejected write without changing the parser's fallback id rules.
+    f.db.conn().unwrap().execute_batch(
+        "CREATE TRIGGER reject_missing_hand_number BEFORE INSERT ON hands
+         WHEN NEW.hand_id = '' BEGIN SELECT RAISE(IGNORE); END;",
+    ).unwrap();
+    let mixed = format!("{header}{first}{header}{second}{header}{second}{header} invalid\n");
+    std::fs::write(&path, mixed).unwrap();
+    let (summary, events) = run(&f, &path);
+    assert_eq!((summary.imported, summary.duplicates, summary.skipped), (1, 2, 1));
+    assert_eq!(events.last().unwrap().total_hands, 4);
+    assert_eq!(count(&f.db.conn().unwrap(), "SELECT COUNT(*) FROM hands"), 2);
 }
 
 #[test]

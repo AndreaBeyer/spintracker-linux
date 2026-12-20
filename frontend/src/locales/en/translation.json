@@ -100,7 +100,7 @@
       },
       "modes": {
         "title": "When does archiving run?",
-        "body": "“Archive now” rereads all original ZIPs, including those already processed, even when automatic import is off. Automatic archiving skips unchanged ZIPs and only shows a report when something changed or needs attention. To process incoming ZIPs automatically, turn on both automatic import (above) and automatic Betclic archiving. With only automatic import on, SpinTracker imports the hands without creating daily ZIPs."
+        "body": "With automatic Betclic archiving enabled, Import also archives selected Betclic ZIPs from any folder, even when folder monitoring is off. “Archive now” rereads all original ZIPs, including those already processed, even when automatic import is off. Automatic archiving skips unchanged ZIPs and only shows a report when something changed or needs attention. To process incoming ZIPs automatically, turn on both automatic import (above) and automatic Betclic archiving. With only automatic import on, SpinTracker imports the hands without creating daily ZIPs."
       },
       "safety": {
         "title": "What happens to the original ZIPs?",
@@ -129,7 +129,7 @@
     "overlap": "Choose an archive folder separate from all monitored folders, outside their directory trees.",
     "busy": "Another Betclic job is in progress.",
     "unavailable": "Operation unavailable. Check your folders and active database.",
-    "originalsKept": "The original ZIPs stayed in the incoming folder.",
+    "originalsKept": "The original ZIPs were kept.",
     "trashOriginals": "Move original ZIPs to the Trash after archiving",
     "summaryWithTrash": "“Archive now” rereads all original ZIPs, including in subfolders. Each original is moved to the Trash only after its archive and import are verified.",
     "trashed": "Original ZIPs moved to the Trash",
@@ -437,8 +437,16 @@
     "import_hands": "Import hands",
     "calculating": "Calculating...",
     "processing": "Processing...",
-    "import_success": "Import successful",
-    "import_stats": "{{hands}} hands imported, {{skipped}} skipped (duplicates)",
+    "import_archive_warning": "Check the Betclic archive report. Affected originals kept.",
+    "import_warning": "Some files could not be imported",
+    "import_success": "Import complete",
+    "import_new_zero": "No new hands",
+    "import_new_one": "{{count}} new hand",
+    "import_new_other": "{{count}} new hands",
+    "import_duplicates_one": "{{count}} duplicate skipped",
+    "import_duplicates_other": "{{count}} duplicates skipped",
+    "import_rejected_one": "{{count}} hand rejected",
+    "import_rejected_other": "{{count}} hands rejected",
     "import_recap": "Recap: {{hands}} imported, {{skipped}} skipped",
     "import_error": "Import error",
     "data_refreshed": "Data refreshed",

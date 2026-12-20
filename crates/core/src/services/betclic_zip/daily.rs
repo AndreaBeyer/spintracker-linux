@@ -46,6 +46,9 @@ pub struct ArchiveReport {
     pub trashed: usize,
     pub imported: usize,
     pub duplicates: usize,
+    /// Repetitions within the source also count as database duplicates after commit.
+    #[serde(skip)]
+    pub source_duplicates: usize,
     pub already_imported: usize,
     pub issues: Vec<(String, String)>,
 }
@@ -284,6 +287,7 @@ fn archive_source(
     let inserted = hands::insert_archived(&mut conn, items)
         .map_err(|source| ArchiveFailure { reason: "database", source })?;
     report.imported += inserted;
+    report.source_duplicates += source.removed;
     report.already_imported += source.hands.len() - inserted;
     if inserted > 0 {
         importer.db.bump_data_version();

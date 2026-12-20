@@ -1,3 +1,4 @@
+import { formatImportCounts } from '@/utils/importCounts'
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
@@ -231,8 +232,7 @@ export default function Header() {
         })
         return
       }
-      let message = `${p.handsImported} ${t('common.hands')}`
-      if (p.handsSkipped) message += ` (+${p.handsSkipped} ${t('common.skipped')})`
+      let message = formatImportCounts(t, p)
       if (p.totalHands) message += ` / ${p.totalHands}`
       progress.update({ progress: p.percent, message })
     })
@@ -243,13 +243,10 @@ export default function Header() {
       const result = await ipcService.importHandHistory()
       if (result.success) {
         notifications.addNotification({
-          type: 'success',
-          title: t('header.import_success'),
-          message: t('header.import_stats', {
-            hands: result.handsImported,
-            skipped: result.handsSkipped || 0,
-            files: result.filesProcessed,
-          }),
+          type: result.archiveIssues || result.errors.length ? 'warning' : 'success',
+          title: t(result.archiveIssues ? 'header.import_archive_warning'
+            : result.errors.length ? 'header.import_warning' : 'header.import_success'),
+          message: formatImportCounts(t, result),
         })
         await app.refreshAll()
         await loadPlayers()

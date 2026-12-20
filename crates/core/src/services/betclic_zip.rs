@@ -15,6 +15,18 @@ const MAX_ENTRIES: usize = 4096;
 
 /// Read entries in memory so archive paths never reach the filesystem.
 pub(super) fn visit_entries(path: &Path, visit: impl FnMut(String) -> Result<()>) -> Result<()> {
+    if !scan_entries(path, visit)? {
+        return Err(Error::Message("No Betclic hand history in ZIP".into()));
+    }
+    Ok(())
+}
+
+/// Detect exports by their content, including ZIPs renamed by the user.
+pub fn contains_betclic(path: &Path) -> Result<bool> {
+    scan_entries(path, |_| Ok(()))
+}
+
+fn scan_entries(path: &Path, visit: impl FnMut(String) -> Result<()>) -> Result<bool> {
     if !path.is_file() || !path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("zip")) {
         return Err(Error::Message("Expected a ZIP file".into()));
     }
@@ -25,7 +37,7 @@ pub(super) fn visit_entries(path: &Path, visit: impl FnMut(String) -> Result<()>
     read_entries(file, false, visit)
 }
 
-fn read_entries(reader: impl Read + std::io::Seek, strict: bool, mut visit: impl FnMut(String) -> Result<()>) -> Result<()> {
+fn read_entries(reader: impl Read + std::io::Seek, strict: bool, mut visit: impl FnMut(String) -> Result<()>) -> Result<bool> {
     let zip_error = |err: zip::result::ZipError| Error::Message(format!("Invalid Betclic ZIP: {err}"));
     let mut archive = zip::ZipArchive::new(reader).map_err(zip_error)?;
     if archive.len() > MAX_ENTRIES {
@@ -61,10 +73,10 @@ fn read_entries(reader: impl Read + std::io::Seek, strict: bool, mut visit: impl
             return Err(unsupported());
         }
     }
-    if !found {
+    if strict && !found {
         return Err(Error::Message("No Betclic hand history in ZIP".into()));
     }
-    Ok(())
+    Ok(found)
 }
 
 #[derive(Default, Debug)]

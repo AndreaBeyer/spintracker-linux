@@ -100,7 +100,7 @@
       },
       "modes": {
         "title": "Quand l’archivage se lance-t-il ?",
-        "body": "« Archiver maintenant » relit tous les ZIP d’origine, même déjà traités ou si l’import automatique est désactivé. En mode automatique, les ZIP inchangés sont ignorés et le bilan ne s’affiche qu’en cas de changement ou de problème. Pour traiter les nouveaux ZIP à leur arrivée, activez l’import automatique en haut de la page et l’archivage automatique Betclic. Avec l’import automatique seul, SpinTracker importe les mains sans créer de ZIP journalier."
+        "body": "Si l’archivage automatique Betclic est activé, « Importer » archive aussi les ZIP Betclic sélectionnés dans tout dossier, même si la surveillance est désactivée. « Archiver maintenant » relit tous les ZIP d’origine, même déjà traités ou si l’import automatique est désactivé. En mode automatique, les ZIP inchangés sont ignorés et le bilan ne s’affiche qu’en cas de changement ou de problème. Pour traiter les nouveaux ZIP à leur arrivée, activez l’import automatique en haut de la page et l’archivage automatique Betclic. Avec l’import automatique seul, SpinTracker importe les mains sans créer de ZIP journalier."
       },
       "safety": {
         "title": "Que deviennent les ZIP d’origine ?",
@@ -129,7 +129,7 @@
     "overlap": "Choisissez un dossier d’archives distinct, sans lien de parenté avec les dossiers surveillés.",
     "busy": "Un autre traitement Betclic est en cours.",
     "unavailable": "Opération indisponible. Vérifiez vos dossiers et la base active.",
-    "originalsKept": "Les ZIP d’origine sont restés dans le dossier d’arrivée.",
+    "originalsKept": "Les ZIP d’origine ont été conservés.",
     "trashOriginals": "Mettre les ZIP d’origine à la corbeille après archivage",
     "summaryWithTrash": "« Archiver maintenant » relit tous les ZIP d’origine, y compris dans les sous-dossiers. Chaque original va à la corbeille uniquement après vérification de son archivage et de son import.",
     "trashed": "ZIP d’origine mis à la corbeille",
@@ -437,8 +437,16 @@
     "import_hands": "Import des mains",
     "calculating": "Calcul en cours...",
     "processing": "Traitement...",
-    "import_success": "Import réussi",
-    "import_stats": "{{hands}} mains importées, {{skipped}} ignorées (doublons)",
+    "import_archive_warning": "Consultez le bilan Betclic. Les ZIP concernés sont conservés.",
+    "import_warning": "Certains fichiers n’ont pas pu être importés",
+    "import_success": "Import terminé",
+    "import_new_zero": "Aucune nouvelle main",
+    "import_new_one": "{{count}} nouvelle main",
+    "import_new_other": "{{count}} nouvelles mains",
+    "import_duplicates_one": "{{count}} doublon ignoré",
+    "import_duplicates_other": "{{count}} doublons ignorés",
+    "import_rejected_one": "{{count}} main rejetée",
+    "import_rejected_other": "{{count}} mains rejetées",
     "import_recap": "Recap: {{hands}} importées, {{skipped}} ignorées",
     "import_error": "Erreur d'import",
     "data_refreshed": "Données actualisées",

@@ -37,7 +37,7 @@ fn collect_hand_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn extract_zip(zip_path: &Path, dest: &Path) -> Result<Vec<PathBuf>, String> {
+pub(crate) fn extract_zip(zip_path: &Path, dest: &Path) -> Result<Vec<PathBuf>, String> {
     let file = fs::File::open(zip_path).map_err(|e| e.to_string())?;
     let mut archive = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
     fs::create_dir_all(dest).map_err(|e| e.to_string())?;
@@ -48,15 +48,11 @@ fn extract_zip(zip_path: &Path, dest: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(files)
 }
 
-fn file_name(path: &Path) -> String {
+pub(crate) fn file_name(path: &Path) -> String {
     path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
 pub async fn run(app: AppHandle) -> Value {
-    let Some(backend) = app.state::<BackendState>().ready() else {
-        return json!({ "success": false, "message": "The backend is not ready yet." });
-    };
-
     let picker_app = app.clone();
     let picked = tauri::async_runtime::spawn_blocking(move || {
         picker_app
@@ -74,6 +70,11 @@ pub async fn run(app: AppHandle) -> Value {
         return json!({ "success": false, "message": "Import cancelled" });
     };
     let selected: Vec<PathBuf> = selected.into_iter().filter_map(|p| p.into_path().ok()).collect();
+
+    let _guard = crate::autoimport::archive::JOB.lock().await;
+    let Some(backend) = app.state::<BackendState>().ready() else {
+        return json!({ "success": false, "message": "The backend is not ready yet." });
+    };
 
     let millis = chrono::Utc::now().timestamp_millis();
     let temp_dir = std::env::temp_dir().join(format!("SpinTracker_Import_{millis}"));
@@ -95,14 +96,17 @@ pub async fn run(app: AppHandle) -> Value {
 fn import_files(app: &AppHandle, backend: &Arc<Backend>, selected: &[PathBuf], temp_dir: &Path) -> Value {
     let mut files: Vec<PathBuf> = Vec::new();
     let mut errors: Vec<Value> = Vec::new();
-    for path in selected {
+    let mut archives = crate::autoimport::archive::SelectedArchives::new(app);
+    for (index, path) in selected.iter().enumerate() {
         let is_zip = path.extension().map(|e| e.eq_ignore_ascii_case("zip")).unwrap_or(false);
         if !is_zip {
             files.push(path.clone());
             continue;
         }
-        let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-        match extract_zip(path, &temp_dir.join(stem)) {
+        if archives.as_mut().is_some_and(|job| job.handle(backend.importer(), path)) {
+            continue;
+        }
+        match extract_zip(path, &temp_dir.join(index.to_string())) {
             Ok(extracted) => files.extend(extracted),
             Err(err) => {
                 log::error!("Failed to extract {}: {err}", path.display());
@@ -111,12 +115,68 @@ fn import_files(app: &AppHandle, backend: &Arc<Backend>, selected: &[PathBuf], t
         }
     }
 
-    if files.is_empty() {
+    let job = archives.filter(|job| job.processed > 0);
+    if let Some(job) = &job {
+        let _ = app.emit("betclic-archive-finished", json!({ "report": job.report }));
+    }
+    if files.is_empty() && job.is_none() {
         return json!({ "success": false, "message": "No valid hand history files found to import.", "errors": errors });
     }
 
-    let total_files = files.len();
+    let mut total_imported = 0;
+    let mut total_duplicates = 0;
+    let mut total_skipped = 0;
+    let mut total_files = files.len();
+    let mut archive_issues = 0;
+    if let Some(job) = job {
+        total_files += job.processed;
+        total_imported += job.report.imported;
+        total_duplicates += job.report.already_imported + job.report.source_duplicates;
+        archive_issues = job.report.issues.len();
+    }
+    // Avoid the ordinary importer's cleanup pass for archive-only selections.
+    let outcomes = if files.is_empty() {
+        Vec::new()
+    } else {
+        match import_histories(app, backend, &files) {
+            Ok(outcomes) => outcomes,
+            Err(err) => {
+                log::error!("[Import] failed: {err}");
+                errors.push(json!({ "error": err.to_string() }));
+                Vec::new()
+            }
+        }
+    };
+    for (path, outcome) in files.iter().zip(outcomes) {
+        match outcome {
+            Ok(summary) => {
+                total_imported += summary.imported;
+                total_duplicates += summary.duplicates;
+                total_skipped += summary.skipped;
+            }
+            Err(err) => {
+                log::error!("[Import] Error processing {}: {err}", path.display());
+                errors.push(json!({ "file": file_name(path), "error": err.to_string() }));
+            }
+        }
+    }
 
+    // Statistics are read from per-hand flags written during the import; nothing else to refresh.
+    json!({
+        "success": true,
+        "handsImported": total_imported,
+        "handsDuplicates": total_duplicates,
+        "handsRejected": total_skipped,
+        "filesProcessed": total_files,
+        "archiveIssues": archive_issues,
+        "errors": errors,
+    })
+}
+
+fn import_histories(
+    app: &AppHandle, backend: &Backend, files: &[PathBuf],
+) -> spintracker_core::Result<Vec<spintracker_core::Result<spintracker_core::services::ImportSummary>>> {
+    let total_files = files.len();
     // Phase 1: count hands so the progress bar has a known total.
     let _ = app.emit(
         PROGRESS_EVENT,
@@ -131,23 +191,25 @@ fn import_files(app: &AppHandle, backend: &Arc<Backend>, selected: &[PathBuf], t
     );
     // Counting reads every file, so it runs on all cores. A file that cannot be counted only
     // leaves the total a little short.
-    let total_hands_expected = backend.importer().count_hands_in(&files);
+    let total_hands_expected = backend.importer().count_hands_in(files);
 
     // Phase 2: import the files and relay their progress.
     let file_share = IMPORT_SHARE / total_files as f64;
     let cancel = AtomicBool::new(false);
     // Totals of the files already finished, and progress of the one being imported.
     let mut done_imported: u64 = 0;
+    let mut done_duplicates: u64 = 0;
     let mut done_skipped: u64 = 0;
     let mut current_file = 0usize;
     let mut current = ImportProgress::default();
     let mut last_emit: Option<Instant> = None;
 
-    let outcomes = backend.importer().import_files(&files, &cancel, |index, progress| {
+    backend.importer().import_files(files, &cancel, |index, progress| {
         if index != current_file {
             // The previous file is finished: fold its counts into the totals.
             if current.success {
                 done_imported += current.hands_imported as u64;
+                done_duplicates += current.hands_duplicates as u64;
                 done_skipped += current.hands_skipped as u64;
             }
             current_file = index;
@@ -159,7 +221,8 @@ fn import_files(app: &AppHandle, backend: &Arc<Backend>, selected: &[PathBuf], t
             return;
         }
         last_emit = Some(Instant::now());
-        let handled = done_imported + done_skipped + current.hands_imported as u64 + current.hands_skipped as u64;
+        let handled = done_imported + done_duplicates + done_skipped
+            + current.hands_duplicates as u64 + current.hands_imported as u64 + current.hands_skipped as u64;
         // Weighting by hands keeps the bar honest when files differ a lot in size; the per-file
         // share is only a fallback when the total could not be counted.
         let global = if total_hands_expected > 0 {
@@ -176,41 +239,11 @@ fn import_files(app: &AppHandle, backend: &Arc<Backend>, selected: &[PathBuf], t
                 "totalFiles": total_files,
                 "percent": global.min(100.0),
                 "handsImported": done_imported + current.hands_imported as u64,
-                "handsSkipped": done_skipped + current.hands_skipped as u64,
+                "handsDuplicates": done_duplicates + current.hands_duplicates as u64,
+                "handsRejected": done_skipped + current.hands_skipped as u64,
                 "totalHands": if total_hands_expected > 0 { json!(total_hands_expected) } else { Value::Null },
             }),
         );
-    });
-
-    let outcomes = match outcomes {
-        Ok(outcomes) => outcomes,
-        Err(err) => {
-            log::error!("[Import] failed: {err}");
-            return json!({ "success": false, "message": err.to_string(), "errors": errors });
-        }
-    };
-    let mut total_imported: u64 = 0;
-    let mut total_skipped: u64 = 0;
-    for (path, outcome) in files.iter().zip(outcomes) {
-        match outcome {
-            Ok(summary) => {
-                total_imported += summary.imported as u64;
-                total_skipped += summary.skipped as u64;
-            }
-            Err(err) => {
-                log::error!("[Import] Error processing {}: {err}", path.display());
-                errors.push(json!({ "file": file_name(path), "error": err.to_string() }));
-            }
-        }
-    }
-
-    // Statistics are read from per-hand flags written during the import; nothing else to refresh.
-    json!({
-        "success": true,
-        "handsImported": total_imported,
-        "handsSkipped": total_skipped,
-        "filesProcessed": total_files,
-        "errors": errors,
     })
 }
 

@@ -25,13 +25,17 @@ export interface ButtonReport {
   }[]>
 }
 
-export interface ImportProgress {
+export interface ImportCounts {
+  handsImported: number
+  handsDuplicates: number
+  handsRejected: number
+}
+
+export interface ImportProgress extends Partial<ImportCounts> {
   stage: 'counting' | 'importing'
   filesProcessed: number
   totalFiles: number
   percent: number
-  handsImported: number
-  handsSkipped?: number
   totalHands: number | null
 }
 
@@ -202,7 +206,7 @@ export const ipcService = {
   deleteAllHands: () => command<ApiResult>('delete_all_hands'),
   cleanBetclicZips: async (title: string, saveTitle: string) =>
     normalizeCleanZipResult(await command<unknown>('clean_betclic_zips', { title, saveTitle })),
-  importHandHistory: () => command<ApiResult>('import_hand_history'),
+  importHandHistory: () => command<ApiResult & ImportCounts & { archiveIssues: number; errors: unknown[] }>('import_hand_history'),
   getAutoImport: () => command<ApiResult>('auto_import_get'),
   setAutoImport: (enabled: boolean, folders: AutoImportFolder[], archiveFolder: string, archiveAuto: boolean, archiveTrashOriginals: boolean) =>
     command<ApiResult>('auto_import_set', { enabled, folders, archiveFolder, archiveAuto, archiveTrashOriginals }),

@@ -8,6 +8,7 @@ pub struct ImportProgress {
     pub message: String,
     pub percent: i32,
     pub hands_imported: usize,
+    pub hands_duplicates: usize,
     pub hands_skipped: usize,
     pub total_hands: usize,
     pub success: bool,

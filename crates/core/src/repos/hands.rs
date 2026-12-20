@@ -16,20 +16,35 @@ pub struct ImportedHand {
     pub flags: Vec<(String, PlayerFacts)>,
 }
 
-/// Inserts (or replaces) hands, players and flags in one transaction. Returns the number of hands
-/// written. Hands without an id and players without a name are skipped.
-pub fn insert_batch(conn: &mut Connection, items: &[ImportedHand]) -> Result<usize> {
-    if items.is_empty() {
-        return Ok(0);
-    }
-    let tx = conn.transaction()?;
-    let inserted = write_batch(&tx, items)?;
-    tx.commit()?;
-    Ok(inserted)
+#[derive(Default)]
+pub struct BatchCounts {
+    pub inserted: usize,
+    pub replaced: usize,
+    pub rejected: usize,
 }
 
-fn write_batch(tx: &Connection, items: &[ImportedHand]) -> Result<usize> {
-    let mut inserted = 0;
+impl BatchCounts {
+    pub fn written(&self) -> usize {
+        self.inserted + self.replaced
+    }
+}
+
+/// Publish counts only after hands, players and flags have committed together.
+pub fn insert_batch(conn: &mut Connection, items: &[ImportedHand]) -> Result<BatchCounts> {
+    if items.is_empty() {
+        return Ok(BatchCounts::default());
+    }
+    let tx = conn.transaction()?;
+    let counts = write_batch(&tx, items)?;
+    tx.commit()?;
+    Ok(counts)
+}
+
+fn write_batch(tx: &Connection, items: &[ImportedHand]) -> Result<BatchCounts> {
+    let mut counts = BatchCounts::default();
+    // REPLACE reports one change even for an existing key. Read in this transaction
+    // so a repeated id earlier in the same batch is visible too.
+    let mut exists = tx.prepare_cached("SELECT EXISTS(SELECT 1 FROM hands WHERE id = ?1)")?;
     let custom = custom_stats::load_all(tx)?;
     {
         let mut hand_stmt = tx.prepare_cached(
@@ -59,6 +74,7 @@ fn write_batch(tx: &Connection, items: &[ImportedHand]) -> Result<usize> {
         for item in items {
             let h = &item.hand;
             let Some(id) = h.id.as_deref().filter(|id| !id.is_empty()) else {
+                counts.rejected += 1;
                 log::warn!("skipping a hand without id");
                 continue;
             };
@@ -72,7 +88,8 @@ fn write_batch(tx: &Connection, items: &[ImportedHand]) -> Result<usize> {
                 .transpose()?;
 
             let text = |v: &Option<String>| v.clone().unwrap_or_default();
-            inserted += hand_stmt.execute(params![
+            let existing: bool = exists.query_row([id], |row| row.get(0))?;
+            let affected = hand_stmt.execute(params![
                 id,
                 text(&h.game_id),
                 text(&h.hand_id),
@@ -114,6 +131,16 @@ fn write_batch(tx: &Connection, items: &[ImportedHand]) -> Result<usize> {
                 structured,
             ])?;
 
+            if affected == 0 {
+                counts.rejected += 1;
+                continue;
+            }
+            if existing {
+                counts.replaced += 1;
+            } else {
+                counts.inserted += 1;
+            }
+
             // A hand imported again replaces its players too: none of the previous rows may remain.
             tx.prepare_cached("DELETE FROM player_hands WHERE hand_id = ?1")?.execute([id])?;
             for p in h.players.iter().filter(|p| !p.name.is_empty()) {
@@ -135,7 +162,7 @@ fn write_batch(tx: &Connection, items: &[ImportedHand]) -> Result<usize> {
             }
         }
     }
-    Ok(inserted)
+    Ok(counts)
 }
 
 fn insert_player(
@@ -263,7 +290,7 @@ pub(crate) fn insert_archived(conn: &mut Connection, mut items: Vec<ImportedHand
     }
     let missing: std::collections::HashSet<String> = pending.keys().map(|id| id.to_string()).collect();
     items.retain(|item| item.hand.id.as_ref().is_some_and(|id| missing.contains(id)));
-    let inserted = write_batch(&tx, &items)?;
+    let inserted = write_batch(&tx, &items)?.written();
     if inserted != missing.len() {
         return Err(Error::Message("Incomplete Betclic import".into()));
     }

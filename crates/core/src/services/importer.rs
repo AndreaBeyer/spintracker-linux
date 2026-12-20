@@ -40,6 +40,7 @@ const MAX_PLAYERS_FOR_EV: i32 = 3;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ImportSummary {
     pub imported: usize,
+    pub duplicates: usize,
     pub skipped: usize,
     pub total_found: usize,
     pub cancelled: bool,
@@ -58,7 +59,8 @@ pub(super) struct PipelineInput<'a> {
 
 /// What a run of [`Importer::run_pipeline`] did.
 pub(super) struct PipelineRun {
-    pub imported: usize,
+    pub written: usize,
+    pub duplicates: usize,
     pub skipped: usize,
     /// Every player seen in the stored hands, for a partial recount of the player totals.
     pub touched_players: HashSet<String>,
@@ -148,7 +150,7 @@ impl Importer {
         for (index, path) in paths.iter().enumerate() {
             results.push(self.import_one(path, cancel, &mut |progress| on_progress(index, progress), Some(&mut cache)));
         }
-        if results.iter().any(|r| r.as_ref().is_ok_and(|s| s.imported > 0)) {
+        if results.iter().any(|r| r.as_ref().is_ok_and(|s| s.imported + s.duplicates > 0)) {
             players::update_player_stats(&*self.db.conn()?)?;
         }
         Ok(results)
@@ -158,7 +160,8 @@ impl Importer {
         let mut imported = 0;
         let mut cache = SummaryCache::default();
         super::betclic_zip::visit_entries(path, |text| {
-            imported += self.import_text(path, text, &AtomicBool::new(false), &mut |_| {}, Some(&mut cache))?.imported;
+            let summary = self.import_text(path, text, &AtomicBool::new(false), &mut |_| {}, Some(&mut cache))?;
+            imported += summary.imported + summary.duplicates;
             Ok(())
         })?;
         if imported > 0 {
@@ -235,7 +238,7 @@ impl Importer {
             &blocks,
             on_progress,
         );
-        let (imported, skipped, write_error) = (run.imported, run.skipped, run.write_error);
+        let PipelineRun { written, duplicates, skipped, write_error, .. } = run;
         let total = blocks.len();
 
         if let Some(e) = write_error {
@@ -243,27 +246,29 @@ impl Importer {
             return Err(e);
         }
 
-        if imported > 0 && !batched {
+        if written > 0 && !batched {
             players::update_player_stats(&conn)?;
         }
 
         let summary = ImportSummary {
-            imported,
+            imported: written - duplicates,
+            duplicates,
             skipped,
             total_found: total,
             cancelled: cancel.load(Ordering::Relaxed),
         };
         let stats = self.analytics.equity_cache().stats();
         log::info!(
-            "[import] {} hands imported, {} skipped; equity cache {} hits, {} misses, {} entries",
-            summary.imported, summary.skipped, stats.hits, stats.misses, stats.size
+            "[import] {} hands imported, {} duplicates, {} rejected; equity cache {} hits, {} misses, {} entries",
+            summary.imported, summary.duplicates, summary.skipped, stats.hits, stats.misses, stats.size
         );
         on_progress(ImportProgress {
             message: if summary.cancelled { "Import cancelled" } else { "Import completed successfully" }.into(),
             percent: 100,
             hands_imported: summary.imported,
+            hands_duplicates: duplicates,
             hands_skipped: summary.skipped,
-            total_hands: summary.imported + summary.skipped,
+            total_hands: written + summary.skipped,
             success: true,
             error: None,
         });
@@ -283,7 +288,8 @@ impl Importer {
         let total = blocks.len();
         let skipped = AtomicUsize::new(0);
         let abort = AtomicBool::new(false);
-        let mut imported = 0usize;
+        let mut written = 0usize;
+        let mut duplicates = 0usize;
         let mut write_error: Option<Error> = None;
         let mut touched_players = HashSet::new();
         let mut last_report = Instant::now();
@@ -317,11 +323,14 @@ impl Importer {
             });
 
             let mut batch = Vec::with_capacity(BATCH_SIZE);
-            let mut flush = |batch: &mut Vec<ImportedHand>| -> Result<usize> {
+            let mut flush = |batch: &mut Vec<ImportedHand>, written: &mut usize, duplicates: &mut usize| -> Result<()> {
                 touched_players.extend(batch.iter().flat_map(|item| item.hand.players.iter().map(|p| p.name.clone())));
-                let written = hands::insert_batch(conn, batch)?;
+                let counts = hands::insert_batch(conn, batch)?;
+                *written += counts.written();
+                *duplicates += counts.replaced;
+                skipped.fetch_add(counts.rejected, Ordering::Relaxed);
                 batch.clear();
-                Ok(written)
+                Ok(())
             };
 
             for item in rx {
@@ -329,21 +338,21 @@ impl Importer {
                 if batch.len() < BATCH_SIZE {
                     continue;
                 }
-                match flush(&mut batch) {
-                    Ok(written) => imported += written,
-                    Err(e) => {
-                        write_error = Some(e);
-                        abort.store(true, Ordering::Relaxed);
-                        break;
-                    }
+                if let Err(e) = flush(&mut batch, &mut written, &mut duplicates) {
+                    write_error = Some(e);
+                    abort.store(true, Ordering::Relaxed);
+                    break;
                 }
                 if last_report.elapsed() >= PROGRESS_INTERVAL {
-                    let done = imported + skipped.load(Ordering::Relaxed);
+                    let imported = written - duplicates;
+                    let rejected = skipped.load(Ordering::Relaxed);
+                    let done = written + rejected;
                     on_progress(ImportProgress {
                         message: format!("Imported {imported} hands..."),
                         percent: (done * 100 / total.max(1)).min(99) as i32,
                         hands_imported: imported,
-                        hands_skipped: skipped.load(Ordering::Relaxed),
+                        hands_duplicates: duplicates,
+                        hands_skipped: rejected,
                         total_hands: total,
                         ..ImportProgress::default()
                     });
@@ -351,18 +360,15 @@ impl Importer {
                 }
             }
             if write_error.is_none() && !batch.is_empty() {
-                match flush(&mut batch) {
-                    Ok(written) => imported += written,
-                    Err(e) => write_error = Some(e),
-                }
+                write_error = flush(&mut batch, &mut written, &mut duplicates).err();
             }
             // Leaving the loop early drops `rx`; the producers then stop on `abort`.
         });
 
-        if imported > 0 || write_error.is_some() {
+        if written > 0 || write_error.is_some() {
             self.db.bump_players(&touched_players);
         }
-        PipelineRun { imported, skipped: skipped.load(Ordering::Relaxed), touched_players, write_error }
+        PipelineRun { written, duplicates, skipped: skipped.load(Ordering::Relaxed), touched_players, write_error }
     }
 
     /// Stores hands that were parsed elsewhere (the hero is the player marked as such), with their
@@ -378,7 +384,7 @@ impl Importer {
             })
             .collect();
         let mut conn = self.db.conn()?;
-        let written = hands::insert_batch(&mut conn, &items)?;
+        let written = hands::insert_batch(&mut conn, &items)?.written();
         players::update_player_stats(&conn)?;
         self.db.bump_data_version();
         Ok((written, received))
