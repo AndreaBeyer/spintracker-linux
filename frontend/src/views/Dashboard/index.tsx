@@ -184,7 +184,7 @@ export default function Dashboard() {
               {unpriced > 0 && <p className="mt-2 max-w-md text-xs text-gray-500">{t('dashboard.unpriced_note', { count: unpriced })}</p>}
             </div>
             <div className="flex min-w-0 flex-col gap-2">
-              <div className="flex flex-wrap gap-x-5 gap-y-2">
+              <div className="flex flex-wrap gap-x-5 gap-y-2 xl:gap-x-10">
                 <HeroStat label={t('dashboard.win_rate') + rangeLabel} value={`${winRate.toFixed(2)} %`} />
                 <HeroStat label={t('common.tournaments')} value={(stats.total_tournaments || 0).toLocaleString()} />
                 <HeroStat
@@ -255,7 +255,7 @@ function HeroStat({ label, value, tone }: { label: string; value: string; tone?:
   return (
     <div>
       <div className="stat-label">{label}</div>
-      <div className={clsx('mt-1 font-mono text-base font-semibold', tone === 'positive' && 'text-profit-positive', tone === 'negative' && 'text-profit-negative', !tone && 'text-gray-100')}>
+      <div className={clsx('mt-1 font-mono text-xl font-semibold xl:text-[28px] xl:leading-tight', tone === 'positive' && 'text-profit-positive', tone === 'negative' && 'text-profit-negative', !tone && 'text-gray-100')}>
         {value}
       </div>
     </div>

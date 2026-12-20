@@ -29,11 +29,11 @@ export default function ChipVariance({ residuals, volume, totalEv }: ChipSample)
         <Info size={14} aria-label={hint} />
         <span className="text-xs font-normal text-gray-400">{t('dashboard.chips_per_tournament')}</span>
       </div>
-      <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
+      <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-2 xl:gap-x-12">
         {(['p10', 'p90'] as const).map(key => (
           <div key={key}>
             <dt className="stat-label">{t(`dashboard.variance_${key}`)}</dt>
-            <dd className="mt-1 font-mono text-xl font-semibold text-gray-100">
+            <dd className="mt-1 font-mono text-xl font-semibold text-gray-100 xl:text-[28px] xl:leading-tight">
               {bounds ? bounds[key].toLocaleString(i18n.language, {
                 minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'exceptZero',
               }) : t('dashboard.variance_na')}
