@@ -5,6 +5,7 @@ const COMMANDS: &[&str] = &[
     "backend_request",
     "check_server_status",
     "import_hand_history",
+    "clean_betclic_zips",
     "export_data",
     "save_text_file",
     "delete_all_hands",

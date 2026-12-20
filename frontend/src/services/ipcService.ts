@@ -1,6 +1,8 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import type { ExportBucket, ExportFilter } from '@/utils/exportFilter'
+import { normalizeCleanZipResult } from './cleanZipResult'
+export type { CleanZipReport } from './cleanZipResult'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Json = any
@@ -48,17 +50,6 @@ export interface BackfillProgress {
   done: number
   total: number
 }
-
-export interface CleanZipReport {
-  success: true
-  path: string
-  kept: number
-  removed: number
-  conflicts: number[]
-  invalidIds: number[]
-}
-
-type CleanZipResult = CleanZipReport | { cancelled: true } | { error: 'watched' | 'exists' | 'failed' }
 
 export interface HandsImported {
   imported: number
@@ -208,7 +199,8 @@ export const ipcService = {
 
   // Maintenance
   deleteAllHands: () => command<ApiResult>('delete_all_hands'),
-  cleanBetclicZips: (title: string, saveTitle: string) => command<CleanZipResult>('clean_betclic_zips', { title, saveTitle }),
+  cleanBetclicZips: async (title: string, saveTitle: string) =>
+    normalizeCleanZipResult(await command<unknown>('clean_betclic_zips', { title, saveTitle })),
   importHandHistory: () => command<ApiResult>('import_hand_history'),
   getAutoImport: () => command<ApiResult>('auto_import_get'),
   setAutoImport: (enabled: boolean, folders: AutoImportFolder[]) => command<ApiResult>('auto_import_set', { enabled, folders }),
