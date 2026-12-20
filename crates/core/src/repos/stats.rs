@@ -362,9 +362,15 @@ fn parse_date_time(raw: &str) -> Option<NaiveDateTime> {
         .or_else(|| NaiveDate::parse_from_str(cleaned, "%Y-%m-%d").ok().and_then(|d| d.and_hms_opt(0, 0, 0)))
 }
 
-/// Build the interval set independently of the visible dates, stakes and seats.
-fn filter_tables(conn: &Connection, hero: Option<&str>, bucket: Option<usize>, target: &mut Scope) -> Result<()> {
-    let Some(bucket @ 1..=SIX_OR_MORE) = bucket else { return Ok(()) };
+/// The SQL condition keeping the rows of the games named by the `@games` JSON parameter, each
+/// entry being a `[room, game_id]` pair. One bound parameter avoids SQLite's variable limit on
+/// large histories.
+pub(crate) const GAME_KEYS_IN_CLAUSE: &str = "(COALESCE(h.room, ''), h.game_id) IN
+ (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(@games))";
+
+/// The `(room, game_id)` keys of the hero's games whose peak concurrency falls in `bucket`,
+/// built independently of the visible dates, stakes and seats.
+pub(crate) fn selected_game_keys(conn: &Connection, hero: Option<&str>, bucket: usize) -> Result<Vec<(String, String)>> {
     let history = scope(hero, None, None, None, false, &["TRIM(h.game_id) != ''"]);
     let mut stmt = conn.prepare(&format!(
         "SELECT COALESCE(h.room, ''), h.game_id, MIN(h.date_time), MAX(h.date_time)
@@ -381,14 +387,17 @@ fn filter_tables(conn: &Connection, hero: Option<&str>, bucket: Option<usize>, t
             intervals.push((start, end));
         }
     }
-    let selected: Vec<_> = keys.into_iter().zip(table_buckets(&intervals))
+    Ok(keys
+        .into_iter()
+        .zip(table_buckets(&intervals))
         .filter_map(|(key, peak)| (peak == bucket).then_some(key))
-        .collect();
-    // One bound parameter avoids SQLite's variable limit on large histories.
-    target.where_clause.push_str(
-        " AND (COALESCE(h.room, ''), h.game_id) IN
-         (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(@games))",
-    );
+        .collect())
+}
+
+fn filter_tables(conn: &Connection, hero: Option<&str>, bucket: Option<usize>, target: &mut Scope) -> Result<()> {
+    let Some(bucket @ 1..=SIX_OR_MORE) = bucket else { return Ok(()) };
+    let selected = selected_game_keys(conn, hero, bucket)?;
+    target.where_clause.push_str(&format!(" AND {GAME_KEYS_IN_CLAUSE}"));
     target.binds.push(("@games", SqlValue::Text(serde_json::to_string(&selected)?)));
     Ok(())
 }

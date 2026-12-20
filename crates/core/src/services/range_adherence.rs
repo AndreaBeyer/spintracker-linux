@@ -11,9 +11,11 @@ use rusqlite::{params, Connection, OptionalExtension, ToSql};
 use serde_json::{json, Value};
 
 use crate::engines::actions::stack_in_bb;
+use crate::engines::concurrency::SIX_OR_MORE;
 use crate::engines::range_check::{evaluate, ActionDef, Check, DecisionInput, RangeBook, Status};
 use crate::engines::range_scenarios::{Candidate, DepthRule};
 use crate::repos::hands_query::hero_resolution_sql;
+use crate::repos::stats::{selected_game_keys, GAME_KEYS_IN_CLAUSE};
 use crate::services::analysis::{hands_for_analysis, opponent_is_reg, regular_players, AnalysisFilters, AnalysisHand};
 use crate::services::user_ranges;
 use crate::Result;
@@ -195,6 +197,8 @@ fn stored_bound(bound: &str) -> String {
 struct Scope {
     clauses: Vec<String>,
     binds: Vec<(String, SqlValue)>,
+    /// The extra join after `hand_range_checks c`, empty unless a game filter needs `hands`.
+    join: String,
 }
 
 impl Scope {
@@ -210,7 +214,25 @@ impl Scope {
             clauses.push("c.played_at <= @to".into());
             binds.push(("@to".into(), SqlValue::Text(to)));
         }
-        Self { clauses, binds }
+        Self { clauses, binds, join: String::new() }
+    }
+
+    /// The dashboard's buy-in and simultaneous-table filters: the read joins `hands` and keeps
+    /// the checks of the selected games only. `games` holds the keys of the table bucket.
+    fn and_game_filters(mut self, buy_in: Option<f64>, games: Option<&[(String, String)]>) -> Result<Self> {
+        if buy_in.is_none() && games.is_none() {
+            return Ok(self);
+        }
+        self.join = "JOIN hands h ON h.id = c.hand_id".to_string();
+        if let Some(buy_in) = buy_in {
+            self.clauses.push("h.buy_in = @buyIn".into());
+            self.binds.push(("@buyIn".into(), SqlValue::Real(buy_in)));
+        }
+        if let Some(games) = games {
+            self.clauses.push(GAME_KEYS_IN_CLAUSE.to_string());
+            self.binds.push(("@games".into(), SqlValue::Text(serde_json::to_string(games)?)));
+        }
+        Ok(self)
     }
 
     fn and(mut self, clause: &str, name: &str, value: SqlValue) -> Self {
@@ -222,6 +244,11 @@ impl Scope {
     fn and_clause(mut self, clause: &str) -> Self {
         self.clauses.push(clause.to_string());
         self
+    }
+
+    /// The `hand_range_checks` table with its alias and the extra join of the scope.
+    fn table_sql(&self) -> String {
+        format!("hand_range_checks c {}", self.join)
     }
 
     fn where_sql(&self) -> String {
@@ -300,19 +327,25 @@ fn action_json(book: &RangeBook, conn: &Connection, id: i64) -> Value {
     }
 }
 
-/// Totals, "without a range" lines and the table by scenario.
-pub fn adherence(conn: &Connection, hero: &str, from: Option<&str>, to: Option<&str>, opponent: Option<&str>) -> Result<Value> {
+/// Totals, "without a range" lines and the table by scenario. `buy_in` and `tables` are the
+/// dashboard's game filters, `tables` being the simultaneous-table bucket. `hasRanges` says
+/// whether the player recorded any range at all, so a card can hide instead of showing N/A.
+pub fn adherence(conn: &Connection, hero: &str, from: Option<&str>, to: Option<&str>, opponent: Option<&str>, buy_in: Option<f64>, tables: Option<usize>) -> Result<Value> {
     let book = load_book(conn)?;
-    let mut scope = Scope::new(hero, from, to);
+    let games = match tables {
+        Some(bucket @ 1..=SIX_OR_MORE) => Some(selected_game_keys(conn, Some(hero), bucket)?),
+        _ => None,
+    };
+    let mut scope = Scope::new(hero, from, to).and_game_filters(buy_in, games.as_deref())?;
     if let Some(clause) = opponent_clause(opponent) {
         scope = scope.and_clause(clause);
     }
-    let period = Scope::new(hero, from, to);
+    let period = Scope::new(hero, from, to).and_game_filters(buy_in, games.as_deref())?;
 
     // Fish and regulars, whatever the opponent filter: they are the switch of the report.
     let mut by_kind = [Tally::default(), Tally::default()];
     {
-        let mut stmt = conn.prepare(&format!("SELECT c.vs_reg, c.status, COUNT(*) FROM hand_range_checks c WHERE {} GROUP BY c.vs_reg, c.status", period.where_sql()))?;
+        let mut stmt = conn.prepare(&format!("SELECT c.vs_reg, c.status, COUNT(*) FROM {} WHERE {} GROUP BY c.vs_reg, c.status", period.table_sql(), period.where_sql()))?;
         for row in stmt.query_map(&period.params()[..], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?)))? {
             let (vs_reg, status, n) = row?;
             by_kind[usize::from(vs_reg != 0)].add(&status, n);
@@ -322,7 +355,8 @@ pub fn adherence(conn: &Connection, hero: &str, from: Option<&str>, to: Option<&
     let mut by_position: Vec<(String, String, Tally)> = Vec::new();
     {
         let mut stmt = conn.prepare(&format!(
-            "SELECT COALESCE(c.format, ''), COALESCE(c.hero_position, ''), c.status, COUNT(*) FROM hand_range_checks c WHERE {} GROUP BY c.format, c.hero_position, c.status",
+            "SELECT COALESCE(c.format, ''), COALESCE(c.hero_position, ''), c.status, COUNT(*) FROM {} WHERE {} GROUP BY c.format, c.hero_position, c.status",
+            scope.table_sql(),
             scope.where_sql()
         ))?;
         for row in stmt.query_map(&scope.params()[..], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, i64>(3)?)))? {
@@ -345,7 +379,8 @@ pub fn adherence(conn: &Connection, hero: &str, from: Option<&str>, to: Option<&
     let (mut matches, mut deviations, mut response_deviations, mut no_range) = (0_i64, 0_i64, 0_i64, 0_i64);
     {
         let mut stmt = conn.prepare(&format!(
-            "SELECT c.status, c.deviation_kind, COUNT(*) FROM hand_range_checks c WHERE {} GROUP BY c.status, c.deviation_kind",
+            "SELECT c.status, c.deviation_kind, COUNT(*) FROM {} WHERE {} GROUP BY c.status, c.deviation_kind",
+            scope.table_sql(),
             scope.where_sql()
         ))?;
         for row in stmt.query_map(&scope.params()[..], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, i64>(2)?)))? {
@@ -365,8 +400,9 @@ pub fn adherence(conn: &Connection, hero: &str, from: Option<&str>, to: Option<&
 
     let frequent_lines: Vec<Value> = {
         let mut stmt = conn.prepare(&format!(
-            "SELECT c.format, c.hero_position, c.line, COUNT(*) AS n FROM hand_range_checks c WHERE {} AND c.status = 'no_range'
+            "SELECT c.format, c.hero_position, c.line, COUNT(*) AS n FROM {} WHERE {} AND c.status = 'no_range'
              GROUP BY c.format, c.hero_position, c.line ORDER BY n DESC LIMIT {FREQUENT_LINES}",
+            scope.table_sql(),
             scope.where_sql()
         ))?;
         let rows = stmt
@@ -379,8 +415,9 @@ pub fn adherence(conn: &Connection, hero: &str, from: Option<&str>, to: Option<&
     let mut top: HashMap<i64, (i64, Value)> = HashMap::new();
     {
         let mut stmt = conn.prepare(&format!(
-            "SELECT c.scenario_id, c.expected_action_id, c.played_immediate, c.played_response, c.deviation_kind, COUNT(*) FROM hand_range_checks c
+            "SELECT c.scenario_id, c.expected_action_id, c.played_immediate, c.played_response, c.deviation_kind, COUNT(*) FROM {}
              WHERE {} AND c.status = 'deviation' GROUP BY c.scenario_id, c.expected_action_id, c.played_immediate, c.played_response, c.deviation_kind",
+            scope.table_sql(),
             scope.where_sql()
         ))?;
         for row in stmt.query_map(&scope.params()[..], |r| {
@@ -400,8 +437,9 @@ pub fn adherence(conn: &Connection, hero: &str, from: Option<&str>, to: Option<&
         let mut stmt = conn.prepare(&format!(
             "SELECT c.scenario_id, sp.id, sp.name, sp.format, sp.hero_position, sp.line, sp.opponent, sc.stack_bb, COUNT(*),
                     SUM(c.status = 'match'), AVG(CASE WHEN c.status = 'match' THEN c.ev_bb END), AVG(CASE WHEN c.status = 'deviation' THEN c.ev_bb END)
-             FROM hand_range_checks c JOIN range_scenarios sc ON sc.id = c.scenario_id JOIN range_spots sp ON sp.id = sc.spot_id
+             FROM {} JOIN range_scenarios sc ON sc.id = c.scenario_id JOIN range_spots sp ON sp.id = sc.spot_id
              WHERE {} AND c.status IN ('match', 'deviation') GROUP BY c.scenario_id ORDER BY COUNT(*) DESC",
+            scope.table_sql(),
             scope.where_sql()
         ))?;
         let rows = stmt
@@ -429,6 +467,7 @@ pub fn adherence(conn: &Connection, hero: &str, from: Option<&str>, to: Option<&
 
     let compared = matches + deviations;
     Ok(json!({
+        "hasRanges": !book.candidates.is_empty(),
         "compared": compared, "matches": matches, "deviations": deviations, "responseDeviations": response_deviations, "noRange": no_range,
         "respect": if compared > 0 { Some(matches as f64 / compared as f64) } else { None },
         "noRangeShare": if compared + no_range > 0 { Some(no_range as f64 / (compared + no_range) as f64) } else { None },
@@ -459,7 +498,7 @@ pub fn scenario_detail(conn: &Connection, scenario_id: i64, hero: &str, from: Op
     let mut hand_stats: HashMap<String, (i64, i64)> = HashMap::new();
     let (mut min_stack, mut max_stack) = (f64::MAX, f64::MIN);
     {
-        let mut stmt = conn.prepare(&format!("SELECT c.hand_class, c.status, COUNT(*), MIN(c.stack_bb), MAX(c.stack_bb) FROM hand_range_checks c WHERE {} GROUP BY c.hand_class, c.status", scope.where_sql()))?;
+        let mut stmt = conn.prepare(&format!("SELECT c.hand_class, c.status, COUNT(*), MIN(c.stack_bb), MAX(c.stack_bb) FROM {} WHERE {} GROUP BY c.hand_class, c.status", scope.table_sql(), scope.where_sql()))?;
         for row in stmt.query_map(&scope.params()[..], |r| {
             Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?, r.get::<_, Option<f64>>(3)?, r.get::<_, Option<f64>>(4)?))
         })? {
@@ -478,7 +517,8 @@ pub fn scenario_detail(conn: &Connection, scenario_id: i64, hero: &str, from: Op
     let mut played_by_hand: HashMap<String, Vec<Value>> = HashMap::new();
     {
         let mut stmt = conn.prepare(&format!(
-            "SELECT c.hand_class, c.played_immediate, c.played_response, c.deviation_kind, COUNT(*) AS n FROM hand_range_checks c WHERE {} AND c.status = 'deviation' GROUP BY c.hand_class, c.played_immediate, c.played_response, c.deviation_kind ORDER BY n DESC",
+            "SELECT c.hand_class, c.played_immediate, c.played_response, c.deviation_kind, COUNT(*) AS n FROM {} WHERE {} AND c.status = 'deviation' GROUP BY c.hand_class, c.played_immediate, c.played_response, c.deviation_kind ORDER BY n DESC",
+            scope.table_sql(),
             scope.where_sql()
         ))?;
         for row in stmt.query_map(&scope.params()[..], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<String>>(2)?, r.get::<_, Option<String>>(3)?, r.get::<_, i64>(4)?)))? {
@@ -498,11 +538,12 @@ pub fn scenario_detail(conn: &Connection, scenario_id: i64, hero: &str, from: Op
 
     let range: HashMap<String, i64> = book.hands.get(&scenario_id).cloned().unwrap_or_default();
     let deviation_scope = Scope::new(hero, from, to).and("c.scenario_id = @scenario", "@scenario", SqlValue::Integer(scenario_id)).and_clause("c.status = 'deviation'");
-    let total: i64 = conn.query_row(&format!("SELECT COUNT(*) FROM hand_range_checks c WHERE {}", deviation_scope.where_sql()), &deviation_scope.params()[..], |r| r.get(0))?;
+    let total: i64 = conn.query_row(&format!("SELECT COUNT(*) FROM {} WHERE {}", deviation_scope.table_sql(), deviation_scope.where_sql()), &deviation_scope.params()[..], |r| r.get(0))?;
     let deviations: Vec<Value> = {
         let mut stmt = conn.prepare(&format!(
             "SELECT c.hand_id, c.played_at, c.cards, c.hand_class, c.expected_action_id, c.played_immediate, c.played_response, c.deviation_kind
-             FROM hand_range_checks c WHERE {} ORDER BY c.played_at DESC LIMIT {RECENT_DEVIATIONS}",
+             FROM {} WHERE {} ORDER BY c.played_at DESC LIMIT {RECENT_DEVIATIONS}",
+            deviation_scope.table_sql(),
             deviation_scope.where_sql()
         ))?;
         let rows = stmt
@@ -633,7 +674,7 @@ mod tests {
         assert_eq!(status("h_dev"), ("deviation".to_string(), Some("immediate".to_string())));
         assert_eq!(status("h_none").0, "no_range");
 
-        let summary = adherence(&conn, "Hero", None, None, None).unwrap();
+        let summary = adherence(&conn, "Hero", None, None, None, None, None).unwrap();
         assert_eq!((summary["compared"].as_i64(), summary["matches"].as_i64(), summary["deviations"].as_i64(), summary["noRange"].as_i64()), (Some(2), Some(1), Some(1), Some(1)));
         assert_eq!(summary["respect"], 0.5);
         assert_eq!(summary["scenarios"][0]["topDeviation"]["playedImmediate"], "check");
@@ -654,7 +695,7 @@ mod tests {
         range_with(&mut conn, "any", &[("72o", "Check")]);
         insert_hand(&conn, "h1", "7h 2c", "Hero: Checks", "Sb");
         ensure_computed(&mut conn, "Hero").unwrap();
-        let compared = |from: Option<&str>, to: Option<&str>| adherence(&conn, "Hero", from, to, None).unwrap()["compared"].as_i64();
+        let compared = |from: Option<&str>, to: Option<&str>| adherence(&conn, "Hero", from, to, None, None, None).unwrap()["compared"].as_i64();
         // The hand was played on 2026-11-10 at 20:00.
         assert_eq!(compared(Some("2026-11-10 00:00:00"), Some("2026-11-10 23:59:59")), Some(1));
         assert_eq!(compared(Some("2026-11-10 20:30:00"), None), Some(0));
@@ -702,7 +743,7 @@ mod tests {
         conn.execute("INSERT INTO players (name, is_reg) VALUES ('Villain', 1)", []).unwrap();
         ensure_computed(&mut conn, "Hero").unwrap();
 
-        let all = adherence(&conn, "Hero", None, None, None).unwrap();
+        let all = adherence(&conn, "Hero", None, None, None, None, None).unwrap();
         assert_eq!(all["byOpponent"]["any"]["compared"], 2);
         assert_eq!(all["byOpponent"]["reg"]["compared"], 1, "a hand against a regular counts on its side only");
         assert_eq!(all["byOpponent"]["any"]["matches"], 1);
@@ -711,10 +752,10 @@ mod tests {
         assert_eq!(all["byPosition"][0]["compared"], all["compared"]);
 
         // The switch keeps both sides visible while the rest follows the filter.
-        let fish = adherence(&conn, "Hero", None, None, Some("any")).unwrap();
+        let fish = adherence(&conn, "Hero", None, None, Some("any"), None, None).unwrap();
         assert_eq!(fish["compared"], 2);
         assert_eq!(fish["byOpponent"]["reg"]["compared"], 1);
-        let reg = adherence(&conn, "Hero", None, None, Some("reg")).unwrap();
+        let reg = adherence(&conn, "Hero", None, None, Some("reg"), None, None).unwrap();
         assert_eq!(reg["compared"], 1);
     }
 
@@ -730,5 +771,54 @@ mod tests {
         assert_eq!(conn.query_row("SELECT COUNT(*) FROM hand_range_checks", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
         assert!(hand_check(&conn, "Hero", "missing").unwrap().is_none());
         let _ = ensure_computed(&mut conn, "Nobody");
+    }
+
+    #[test]
+    fn the_game_filters_keep_the_checks_of_the_selected_games_only() {
+        let mut conn = db();
+        range_with(&mut conn, "any", &[("72o", "Check")]);
+        // Two buy-ins, then three games: two overlapping (peak 2) and one solo (peak 1).
+        insert_hand(&conn, "h_cheap", "7h 2c", "Hero: Checks", "Sb");
+        insert_hand(&conn, "h_expensive", "7h 2c", "Hero: Checks", "Sb");
+        conn.execute("UPDATE hands SET buy_in = 0.2 WHERE id = 'h_cheap'", []).unwrap();
+        conn.execute("UPDATE hands SET buy_in = 1.0 WHERE id = 'h_expensive'", []).unwrap();
+        for (id, game, played_at) in [
+            ("h_g1a", "g1", "2026-11-10 20:00:00"),
+            ("h_g1b", "g1", "2026-11-10 20:30:00"),
+            ("h_g2a", "g2", "2026-11-10 20:15:00"),
+            ("h_g2b", "g2", "2026-11-10 20:45:00"),
+            ("h_g3a", "g3", "2026-11-10 21:00:00"),
+            ("h_g3b", "g3", "2026-11-10 21:30:00"),
+        ] {
+            insert_hand(&conn, id, "7h 2c", "Hero: Checks", "Sb");
+            conn.execute("UPDATE hands SET game_id = ?1, date_time = ?2 WHERE id = ?3", params![game, played_at, id]).unwrap();
+        }
+        ensure_computed(&mut conn, "Hero").unwrap();
+
+        let compared = |buy_in: Option<f64>, tables: Option<usize>| {
+            adherence(&conn, "Hero", None, None, None, buy_in, tables).unwrap()["compared"].as_i64()
+        };
+        assert_eq!(compared(None, None), Some(8), "no game filter keeps every decision");
+        assert_eq!(compared(Some(0.2), None), Some(1), "the buy-in keeps its own decisions only");
+        assert_eq!(compared(Some(2.0), None), Some(0), "an unknown buy-in compares nothing");
+        assert_eq!(compared(None, Some(2)), Some(4), "the overlapping games form the bucket 2");
+        assert_eq!(compared(None, Some(1)), Some(2), "the solo game forms the bucket 1");
+        assert_eq!(compared(None, Some(3)), Some(0), "no game reaches the bucket 3");
+        assert_eq!(compared(Some(0.2), Some(2)), Some(0), "the filters combine");
+        // The bucket boundaries are ignored like the dashboard ignores them.
+        assert_eq!(compared(None, Some(0)), Some(8));
+        assert_eq!(compared(None, Some(7)), Some(8));
+        assert_eq!(adherence(&conn, "Hero", None, None, None, None, None).unwrap()["hasRanges"], true);
+    }
+
+    #[test]
+    fn no_recorded_range_says_so_and_compares_nothing() {
+        let mut conn = db();
+        insert_hand(&conn, "h1", "7h 2c", "Hero: Checks", "Sb");
+        ensure_computed(&mut conn, "Hero").unwrap();
+        let summary = adherence(&conn, "Hero", None, None, None, None, None).unwrap();
+        assert_eq!(summary["hasRanges"], false);
+        assert_eq!(summary["compared"], 0);
+        assert_eq!(summary["respect"], Value::Null);
     }
 }

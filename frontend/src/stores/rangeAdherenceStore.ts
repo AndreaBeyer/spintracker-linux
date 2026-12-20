@@ -21,11 +21,16 @@ interface RangeAdherenceState {
   load: (heroName: string | null, range: DateRangeParams) => Promise<void>
   select: (scenarioId: number | null, heroName: string | null) => Promise<void>
   setOpponent: (opponent: OpponentFilter) => void
+  /** The dashboard card's own read: its buy-in and table filters apply, both opponent kinds. */
+  dashboardSummary: AdherenceSummary | null
+  dashboardLoading: boolean
+  loadDashboard: (heroName: string | null, range: DateRangeParams, buyIn: number | null, tables: number | null) => Promise<void>
 }
 
 // Only the answer to the latest request is kept: a slow older one must not overwrite it.
 let summaryRequest = 0
 let detailRequest = 0
+let dashboardRequest = 0
 
 export const useRangeAdherenceStore = create<RangeAdherenceState>((set, get) => {
   const loadDetail = async (heroName: string, scenarioId: number | null) => {
@@ -52,6 +57,8 @@ export const useRangeAdherenceStore = create<RangeAdherenceState>((set, get) => 
     loading: false,
     detailLoading: false,
     failed: false,
+    dashboardSummary: null,
+    dashboardLoading: false,
 
     load: async (heroName, range) => {
       const request = ++summaryRequest
@@ -77,6 +84,22 @@ export const useRangeAdherenceStore = create<RangeAdherenceState>((set, get) => 
     },
 
     setOpponent: (opponent) => set({ opponent }),
+
+    loadDashboard: async (heroName, range, buyIn, tables) => {
+      const request = ++dashboardRequest
+      if (!heroName) return set({ dashboardSummary: null, dashboardLoading: false })
+      set({ dashboardLoading: true })
+      try {
+        const result = await ipcService.getRangeAdherence(heroName, range.dateFrom, range.dateTo, null, buyIn, tables)
+        if (request !== dashboardRequest) return
+        set({ dashboardSummary: result.success ? (result.data as AdherenceSummary) : null })
+      } catch (error) {
+        logError('Failed to load the dashboard range adherence:', error)
+        if (request === dashboardRequest) set({ dashboardSummary: null })
+      } finally {
+        if (request === dashboardRequest) set({ dashboardLoading: false })
+      }
+    },
 
     select: async (scenarioId, heroName) => {
       set({ selectedScenarioId: scenarioId })

@@ -8,6 +8,7 @@ import { useAppStore } from '@/stores/appStore'
 import { useFilterStore } from '@/stores/filterStore'
 import { formatProfit } from '@/utils/formatters'
 import MultipliersCard from './components/MultipliersCard'
+import RangeAdherenceCard from './components/RangeAdherenceCard'
 import { dashboardRoi } from './dashboardRoi'
 import SessionList from './components/SessionList'
 
@@ -109,6 +110,7 @@ export default function Dashboard() {
         </div>
         <LoadingOverlay loading={isLoading} className="ml-auto min-w-0">
           <div role="group" aria-label={t('dashboard.averages')} className="flex flex-wrap justify-end gap-3">
+            <RangeAdherenceCard />
             <Card>
               <dl className="flex gap-5 whitespace-nowrap">
                 {roiRows.map(({ label, hint, value, tone }) => (
