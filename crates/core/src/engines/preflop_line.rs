@@ -38,7 +38,11 @@ pub fn player_positions(map: &str) -> HashMap<String, String> {
 
 /// The verb of an action text, when it is a betting action.
 fn verb_of(content: &str, calls_stay_calls: bool) -> Option<&'static str> {
-    if calls_stay_calls && content.contains("calls") {
+    // In the range betting sequence, a forced post is never a bet or raise.
+    // Keep the historical sequence used by analysis filters unchanged.
+    if calls_stay_calls && content.split_whitespace().next() == Some("posts") {
+        None
+    } else if calls_stay_calls && content.contains("calls") {
         Some("call")
     } else if content.contains("all-in") {
         Some("all-in")
@@ -112,6 +116,14 @@ mod tests {
     fn the_sequence_skips_posts() {
         let preflop = "SB: Posts SB 10\nBB: Posts BB 20\nHero: Folds\nSB: Calls 10";
         assert_eq!(preflop_sequence(preflop, SEATS), vec!["BTN:fold", "SB:call"]);
+    }
+
+    #[test]
+    fn forced_all_in_posts_are_not_betting_actions() {
+        let preflop = "18:14:30 - SB: Posts SB 5 and is all-in\nBB posts big blind 30\nHero: Raises to 530 and is all-in\nBB: Calls 500";
+        let expected = vec!["BTN:all-in", "BB:call"];
+        assert_eq!(betting_sequence(preflop, SEATS), expected);
+        assert_eq!(preflop_sequence(preflop, SEATS), vec!["SB:all-in", "BTN:all-in", "BB:call"], "legacy analysis sequence stays unchanged");
     }
 
     #[test]

@@ -179,6 +179,14 @@ pub fn evaluate(input: &DecisionInput, book: &RangeBook) -> Check {
         _ => return Check::skipped(),
     };
 
+    let actions = parse_actions(input.preflop);
+    // A player forced all-in by posting still contests the pot, but cannot take
+    // part in the betting. The ordinary range keys cannot represent this spot.
+    // In particular, treating the player as folded would compare the wrong pot.
+    if actions.iter().any(|a| a.kind == ActionKind::Post && a.is_all_in) {
+        return Check::skipped();
+    }
+
     let seq = betting_sequence(input.preflop, input.positions);
     let own = |entry: &String| entry.split(':').next().is_some_and(|pos| pos.eq_ignore_ascii_case(seat));
     let Some(first) = seq.iter().position(own) else { return Check::skipped() };
@@ -222,7 +230,7 @@ pub fn evaluate(input: &DecisionInput, book: &RangeBook) -> Check {
     check.depth_used_bb = Some(candidate.stack_bb);
 
     // A call that uses the whole stack is a shove in everything but name.
-    let hero_stacks_off: Vec<bool> = parse_actions(input.preflop)
+    let hero_stacks_off: Vec<bool> = actions
         .iter()
         .filter(|a| eq_ic(&a.player, input.hero_name) && a.kind != ActionKind::Post)
         .map(|a| a.kind == ActionKind::Call && a.is_all_in)
@@ -290,6 +298,19 @@ mod tests {
     }
 
     const LIMP: &str = "Btn: Folds\nSb: Calls 10";
+
+    #[test]
+    fn forced_all_in_blinds_do_not_count_as_missing_ranges() {
+        let cases = [
+            ("BTN", "Hero:BTN|Sb:SB|Bb:BB", "Sb: Posts SB 5 and is all-in\nBb: Posts BB 30\nHero: Raises to 530 and is all-in"),
+            ("SB", "Btn:BTN|Hero:SB|Bb:BB", "Hero: Posts SB 20\nBb: Posts BB 18 and is all-in\nBtn: Calls 40\nHero: Calls 20"),
+            ("SB", "Btn:BTN|Hero:SB|Bb:BB", "Hero: Posts SB 10\nBb: Posts BB 20 and is all-in\nBtn: Folds\nHero: Calls 10"),
+        ];
+        for (seat, positions, preflop) in cases {
+            let check = evaluate(&DecisionInput { hero_position: seat, positions, ..input(preflop, "Ah Kc") }, &book());
+            assert_eq!(check.status, Status::Skipped, "{preflop}");
+        }
+    }
 
     #[test]
     fn playing_the_planned_action_matches() {
