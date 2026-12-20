@@ -194,7 +194,7 @@ export default function WinrateChart() {
         { type: 'slider', show: false, xAxisIndex: 0 },
         { type: 'inside', xAxisIndex: 0, disabled: true },
       ],
-      grid: { top: 30, right: 10, bottom: 20, left: 50, containLabel: true },
+      grid: { top: 16, right: 10, bottom: 20, left: 50, containLabel: true },
       xAxis: {
         type: 'category',
         data: categories,
@@ -258,22 +258,22 @@ export default function WinrateChart() {
   )
 
   return (
-    <div className="flex flex-1 flex-col">
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
-        <div className="flex items-center gap-3">
-          <div className="segmented">
-            {modeButton('chips', 'CEV (Chips)')}
-            {modeButton('euro', 'Euros (€)')}
-          </div>
-          {chartMode === 'chips' && (
-            <select value={position} onChange={(e) => setChipPosition(e.target.value)} className="select w-44">
-              {POSITIONS.map((pos) => (
-                <option key={pos} value={pos}>{t(`charts.positions.${pos}`)}</option>
-              ))}
-            </select>
-          )}
+    <>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <div className="segmented">
+          {modeButton('chips', 'CEV (Chips)')}
+          {modeButton('euro', 'Euros (€)')}
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-3">
+        {chartMode === 'chips' && (
+          <select value={position} onChange={(e) => setChipPosition(e.target.value)} className="select w-44">
+            {POSITIONS.map((pos) => (
+              <option key={pos} value={pos}>{t(`charts.positions.${pos}`)}</option>
+            ))}
+          </select>
+        )}
+      </div>
+      <div className="col-span-full flex min-w-0 flex-1 flex-col">
+        <div className="mt-2 flex flex-wrap items-center justify-end gap-3">
           {legendKeys.map((key) => (
             <button key={key} onClick={() => toggleLine(key)} className={clsx('flex items-center gap-1.5 text-xs transition-opacity', !visible[key] && 'opacity-40')}>
               <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: LINE_COLORS[key] }} />
@@ -281,70 +281,70 @@ export default function WinrateChart() {
             </button>
           ))}
         </div>
-      </div>
 
-      <div ref={frameRef} className="relative flex-1 min-h-[500px]">
-        {isLoading && (
-          <LoadingOverlay loading className="h-full min-h-[500px]">
-            {null}
-          </LoadingOverlay>
-        )}
-        {!isLoading && data.length === 0 && (
-          <div className="absolute inset-0 flex items-center justify-center text-gray-400">
-            <p className="mb-2">{t('dashboard.no_data_chart')}</p>
-          </div>
-        )}
-        {hasData && <div ref={containerRef} className="absolute inset-0" />}
-
-        {hasData && stats && (
-          <div
-            className="absolute bg-dark-600/95 backdrop-blur-sm border border-dark-200 rounded-lg p-3 shadow-xl select-none"
-            style={{ left: boxPosition.x, top: boxPosition.y, cursor: dragging ? 'grabbing' : 'grab', minWidth: 200 }}
-            onMouseDown={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect()
-              dragOffset.current = { x: e.clientX - rect.left, y: e.clientY - rect.top }
-              setDragging(true)
-            }}
-          >
-            <div className="flex items-center justify-between mb-2 border-b border-dark-200 pb-2">
-              <span className="text-[11px] font-medium text-gray-500 uppercase tracking-[.06em]">{t('charts.stats_title')}</span>
-              <GripHorizontal className="w-4 h-4 text-gray-500" />
+        <div ref={frameRef} className="relative flex-1 min-h-[500px]">
+          {isLoading && (
+            <LoadingOverlay loading className="h-full min-h-[500px]">
+              {null}
+            </LoadingOverlay>
+          )}
+          {!isLoading && data.length === 0 && (
+            <div className="absolute inset-0 flex items-center justify-center text-gray-400">
+              <p className="mb-2">{t('dashboard.no_data_chart')}</p>
             </div>
-            <div className="space-y-2">
-              <div className="flex justify-between items-center">
-                <span className="text-xs text-gray-400">{t('common.tournaments')}</span>
-                <span className="text-sm font-mono font-medium text-gray-100">{stats.total_tournaments}</span>
+          )}
+          {hasData && <div ref={containerRef} className="absolute inset-0" />}
+
+          {hasData && stats && (
+            <div
+              className="absolute bg-dark-600/95 backdrop-blur-sm border border-dark-200 rounded-lg p-3 shadow-xl select-none"
+              style={{ left: boxPosition.x, top: boxPosition.y, cursor: dragging ? 'grabbing' : 'grab', minWidth: 200 }}
+              onMouseDown={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect()
+                dragOffset.current = { x: e.clientX - rect.left, y: e.clientY - rect.top }
+                setDragging(true)
+              }}
+            >
+              <div className="flex items-center justify-between mb-2 border-b border-dark-200 pb-2">
+                <span className="text-[11px] font-medium text-gray-500 uppercase tracking-[.06em]">{t('charts.stats_title')}</span>
+                <GripHorizontal className="w-4 h-4 text-gray-500" />
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-xs text-gray-400">{t('charts.cev')}</span>
-                <span className={clsx('text-sm font-mono font-medium', cev >= 0 ? 'text-profit-positive' : 'text-profit-negative')}>
-                  {cev >= 0 ? '+' : ''}{cev.toFixed(2)}
-                </span>
-              </div>
-              {stats.cev_by_position && (
-                <div className="mt-3 pt-2 border-t border-dark-200">
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-1">
-                    <div>
-                      <p className="text-[9px] text-gray-500">{t('charts.heads_up')}</p>
-                      <PositionStat label="SB" value={positionValue('HU_SB')} isSelected={position === 'HU_SB'} />
-                      <PositionStat label="BB" value={positionValue('HU_BB')} isSelected={position === 'HU_BB'} />
-                    </div>
-                    <div>
-                      <p className="text-[9px] text-gray-500">{t('charts.three_way')}</p>
-                      <PositionStat label="BTN" value={positionValue('3W_BTN')} isSelected={position === '3W_BTN'} />
-                      <PositionStat label="SB" value={positionValue('3W_SB')} isSelected={position === '3W_SB'} />
-                      <PositionStat label="BB" value={positionValue('3W_BB')} isSelected={position === '3W_BB'} />
+              <div className="space-y-2">
+                <div className="flex justify-between items-center">
+                  <span className="text-xs text-gray-400">{t('common.tournaments')}</span>
+                  <span className="text-sm font-mono font-medium text-gray-100">{stats.total_tournaments}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-xs text-gray-400">{t('charts.cev')}</span>
+                  <span className={clsx('text-sm font-mono font-medium', cev >= 0 ? 'text-profit-positive' : 'text-profit-negative')}>
+                    {cev >= 0 ? '+' : ''}{cev.toFixed(2)}
+                  </span>
+                </div>
+                {stats.cev_by_position && (
+                  <div className="mt-3 pt-2 border-t border-dark-200">
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+                      <div>
+                        <p className="text-[9px] text-gray-500">{t('charts.heads_up')}</p>
+                        <PositionStat label="SB" value={positionValue('HU_SB')} isSelected={position === 'HU_SB'} />
+                        <PositionStat label="BB" value={positionValue('HU_BB')} isSelected={position === 'HU_BB'} />
+                      </div>
+                      <div>
+                        <p className="text-[9px] text-gray-500">{t('charts.three_way')}</p>
+                        <PositionStat label="BTN" value={positionValue('3W_BTN')} isSelected={position === '3W_BTN'} />
+                        <PositionStat label="SB" value={positionValue('3W_SB')} isSelected={position === '3W_SB'} />
+                        <PositionStat label="BB" value={positionValue('3W_BB')} isSelected={position === '3W_BB'} />
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
+        <div className="flex justify-end mt-2">
+          <ChartSettingsMenu mode={chartMode} />
+        </div>
       </div>
-      <div className="flex justify-end mt-2">
-        <ChartSettingsMenu mode={chartMode} />
-      </div>
-    </div>
+    </>
   )
 }

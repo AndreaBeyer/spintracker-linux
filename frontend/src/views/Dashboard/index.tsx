@@ -164,25 +164,24 @@ export default function Dashboard() {
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_380px] gap-4 items-stretch">
-        <section className="hero-card flex flex-col min-w-0">
+        <section className="hero-card flex min-w-0 flex-col gap-x-4 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-[auto_auto_auto_1fr]">
           <LoadingOverlay loading={isLoading}>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <div className="stat-label">{t('dashboard.total_profit') + rangeLabel}</div>
-              <div className={clsx('mt-1 font-mono text-5xl font-semibold leading-[1.1]', totalProfit >= 0 ? 'text-profit-positive' : 'text-profit-negative')}>
-                {formatProfit(totalProfit)}
-              </div>
-              <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1" title={t('dashboard.ev_profit_hint')}>
-                <span className="stat-label">{t('dashboard.ev_profit')}</span>
-                <span className={clsx('font-mono text-xl font-semibold', evProfit >= 0 ? 'text-profit-positive' : 'text-profit-negative')}>
-                  {formatProfit(evProfit)}
-                </span>
-                <span className="text-xs text-gray-500">
-                  {t('dashboard.luck_gap')} <span className="font-mono">{formatProfit(luckProfit)}</span>
-                </span>
-              </div>
-              {unpriced > 0 && <p className="mt-2 max-w-md text-xs text-gray-500">{t('dashboard.unpriced_note', { count: unpriced })}</p>}
+            <div className="stat-label">{t('dashboard.total_profit') + rangeLabel}</div>
+            <div className={clsx('mt-1 font-mono text-5xl font-semibold leading-[1.1]', totalProfit >= 0 ? 'text-profit-positive' : 'text-profit-negative')}>
+              {formatProfit(totalProfit)}
             </div>
+            <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1" title={t('dashboard.ev_profit_hint')}>
+              <span className="stat-label">{t('dashboard.ev_profit')}</span>
+              <span className={clsx('font-mono text-xl font-semibold', evProfit >= 0 ? 'text-profit-positive' : 'text-profit-negative')}>
+                {formatProfit(evProfit)}
+              </span>
+              <span className="text-xs text-gray-500">
+                {t('dashboard.luck_gap')} <span className="font-mono">{formatProfit(luckProfit)}</span>
+              </span>
+            </div>
+            {unpriced > 0 && <p className="mt-2 max-w-md text-xs text-gray-500">{t('dashboard.unpriced_note', { count: unpriced })}</p>}
+          </LoadingOverlay>
+          <LoadingOverlay loading={isLoading} className="mt-4 min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-3 lg:mt-0">
             <div className="flex min-w-0 flex-col gap-3">
               <div className="flex flex-wrap gap-x-5 gap-y-2 xl:gap-x-10">
                 <HeroStat label={t('dashboard.win_rate') + rangeLabel} value={`${winRate.toFixed(2)} %`} />
@@ -196,7 +195,6 @@ export default function Dashboard() {
               <div aria-hidden="true" className="h-px bg-white/[0.15]" />
               <ChipVariance residuals={stats.chip_residuals} volume={stats.total_tournaments} totalEv={stats.total_ev} />
             </div>
-          </div>
           </LoadingOverlay>
 
           <div className="mt-5">
@@ -204,17 +202,15 @@ export default function Dashboard() {
               {t('dashboard.chip_evolution')} <span className="font-normal text-gray-500">· {t('dashboard.profit_ev')}</span>
             </h2>
           </div>
-          <div className="mt-3 flex flex-1 flex-col">
-            {heroName && stats.total_hands > 0 ? (
-              <WinrateChart />
-            ) : (
-              <div className="flex flex-col items-center justify-center flex-1 min-h-[420px] text-gray-500">
-                <TrendingUp className="w-8 h-8 mb-3 opacity-50" />
-                <p className="font-medium mb-1">{heroName ? t('dashboard.no_data') : t('dashboard.no_hero')}</p>
-                <p className="text-xs">{heroName ? t('dashboard.no_data_chart') : t('dashboard.select_hero_prompt')}</p>
-              </div>
-            )}
-          </div>
+          {heroName && stats.total_hands > 0 ? (
+            <WinrateChart />
+          ) : (
+            <div className="col-span-full row-start-4 flex flex-col items-center justify-center flex-1 min-h-[420px] text-gray-500">
+              <TrendingUp className="w-8 h-8 mb-3 opacity-50" />
+              <p className="font-medium mb-1">{heroName ? t('dashboard.no_data') : t('dashboard.no_hero')}</p>
+              <p className="text-xs">{heroName ? t('dashboard.no_data_chart') : t('dashboard.select_hero_prompt')}</p>
+            </div>
+          )}
         </section>
 
         <div className="flex flex-col gap-4 min-w-0">
