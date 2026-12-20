@@ -6,6 +6,7 @@ import { logError } from '@/utils/log'
 export type ViewMode = 'tournaments' | 'hands'
 
 interface HandsFilters {
+  multiplier: number | null
   position: string | null
   result: string | null
   minPot: number | null
@@ -34,6 +35,7 @@ interface HandsState {
   loadHandsList: () => Promise<void>
   loadData: () => Promise<void>
   loadTournamentHands: (gameId: string | number, room: string) => Promise<Json[]>
+  showMultiplier: (multiplier: number) => void
   setViewMode: (mode: ViewMode) => void
   setPage: (page: number) => void
   setSortBy: (sortBy: string) => void
@@ -58,7 +60,7 @@ export const useHandsStore = create<HandsState>((set, get) => ({
   isLoadingHand: false,
   currentPage: 1,
   pageSize: 50,
-  filters: { position: null, result: null, minPot: null, maxPot: null, sortBy: 'date_desc', rangeDeviation: false },
+  filters: { multiplier: null, position: null, result: null, minPot: null, maxPot: null, sortBy: 'date_desc', rangeDeviation: false },
   viewMode: 'tournaments',
   selectedHand: null,
   selectedTournament: null,
@@ -67,7 +69,7 @@ export const useHandsStore = create<HandsState>((set, get) => ({
   loadTournaments: async () => {
     const request = ++tournamentsRequest
     set({ isLoading: true })
-    const { heroName, buyIn } = useFilterStore.getState()
+    const { heroName, buyIn, simultaneousTables } = useFilterStore.getState()
     const { dateFrom, dateTo } = currentDateRange()
     const { currentPage, pageSize, filters } = get()
 
@@ -80,6 +82,8 @@ export const useHandsStore = create<HandsState>((set, get) => ({
         dateFrom,
         dateTo,
         buyIn: buyInParam(buyIn),
+        simultaneousTables,
+        multiplier: filters.multiplier,
         result: filters.result,
         minPot: filters.minPot,
         maxPot: filters.maxPot,
@@ -141,6 +145,20 @@ export const useHandsStore = create<HandsState>((set, get) => ({
     } finally {
       if (request === tournamentHandsRequest) set({ isLoadingHands: false })
     }
+  },
+
+  // History loads the first page on mount. A previous win/loss filter would hide part of the row.
+  showMultiplier: (multiplier) => {
+    set((state) => ({
+      viewMode: 'tournaments',
+      currentPage: 1,
+      filters: { ...state.filters, multiplier, result: null },
+      selectedHand: null,
+      selectedTournament: null,
+      tournamentHands: [],
+      tournaments: [],
+      totalTournaments: 0,
+    }))
   },
 
   setViewMode: (viewMode) => {

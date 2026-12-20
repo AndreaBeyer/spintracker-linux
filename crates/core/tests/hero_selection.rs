@@ -78,6 +78,20 @@ fn table_peaks_include_hidden_spins_and_exclude_unknown_durations() {
     q.date_from = Some("2026-03-01 10:04:00".into());
     assert_eq!(stats::dashboard_stats(&conn, &q).unwrap()["total_hands"], 1);
     assert_eq!(stats::multiplier_stats(&conn, &q).unwrap()[0].total_count, 1);
+    let mut history = HandsQuery {
+        hero_name: q.hero_name.clone(),
+        simultaneous_tables: q.simultaneous_tables,
+        buy_in: q.buy_in,
+        multiplier: Some(2),
+        ..Default::default()
+    };
+    let spins = tournaments::get_tournaments(&conn, &history).unwrap();
+    assert_eq!(spins.total, 1);
+    assert_eq!(spins.tournaments[0].game_id, "a");
+    history.date_from = q.date_from.clone();
+    assert_eq!(tournaments::get_tournaments(&conn, &history).unwrap().tournaments[0].hand_count, 1);
+    history.multiplier = Some(5);
+    assert_eq!(tournaments::get_tournaments(&conn, &history).unwrap().total, 0);
     let chart = ChartQuery {
         hero_name: q.hero_name,
         simultaneous_tables: q.simultaneous_tables,

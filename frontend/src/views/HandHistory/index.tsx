@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChevronLeft, ChevronRight, Users } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Users, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import Card from '@/components/ui/Card'
@@ -38,12 +38,15 @@ export default function HandHistory() {
   const hands = useHandsStore()
   const heroName = useFilterStore((s) => s.heroName)
   const dateRange = useFilterStore((s) => s.dateRange)
+  const simultaneousTables = useFilterStore((s) => s.simultaneousTables)
+  const customDateFrom = useFilterStore((s) => s.customDateFrom)
+  const customDateTo = useFilterStore((s) => s.customDateTo)
   const buyIn = useFilterStore((s) => s.buyIn)
   const selectedSession = useFilterStore((s) => s.selectedSession)
   const openSingleHandReplayer = useReplayerStore((s) => s.openSingleHandReplayer)
   const openReplayerForQueue = useReplayerStore((s) => s.openReplayerWindowForQueue)
 
-  const { viewMode, filters, loadData, clearSelection } = hands
+  const { viewMode, filters, setPage, clearSelection } = hands
   const isTournaments = viewMode === 'tournaments'
   const total = isTournaments ? hands.totalTournaments : hands.totalHandsCount
   const totalPages = Math.ceil(total / hands.pageSize)
@@ -51,8 +54,8 @@ export default function HandHistory() {
   useEffect(() => { clearSelection() }, [heroName, clearSelection])
 
   useEffect(() => {
-    loadData()
-  }, [heroName, dateRange, buyIn, selectedSession, filters.result, filters.sortBy, filters.rangeDeviation, loadData])
+    setPage(1)
+  }, [heroName, dateRange, customDateFrom, customDateTo, buyIn, simultaneousTables, selectedSession, setPage])
 
   // The "left my range" filter only exists for players who built ranges; its count is for all time.
   const [deviationCount, setDeviationCount] = useState<number | null>(null)
@@ -93,11 +96,22 @@ export default function HandHistory() {
               : t('hand_history.total_hands', { total: hands.totalHandsCount.toLocaleString() })}
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="segmented">
             {modeButton('tournaments', t('hand_history.by_tournaments'))}
             {modeButton('hands', t('hand_history.by_hands'))}
           </div>
+          {isTournaments && filters.multiplier !== null && (
+            <button
+              type="button"
+              className="pill !border-primary-500 !bg-primary-500/15 !text-primary-400"
+              aria-label={t('multipliers.remove_filter', { value: filters.multiplier })}
+              onClick={() => hands.setFilters({ multiplier: null })}
+            >
+              {t('multipliers.active_filter', { value: filters.multiplier })}
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
           {!isTournaments && deviationCount !== null && (
             <button
               className={clsx('pill', filters.rangeDeviation && '!border-deviation !bg-deviation/15 !text-deviation')}

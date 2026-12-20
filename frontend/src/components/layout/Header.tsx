@@ -8,6 +8,7 @@ import AutoImportIndicator from './AutoImportIndicator'
 import HudSwitch from './HudSwitch'
 import TopNav from './TopNav'
 import { ipcService, type ImportProgress, type Json } from '@/services/ipcService'
+import { useHandsStore } from '@/stores/handsStore'
 import { useAppStore } from '@/stores/appStore'
 import { customDateOnly, useFilterStore, type DateRange } from '@/stores/filterStore'
 import { useNotificationStore } from '@/stores/notificationStore'
@@ -36,6 +37,7 @@ export default function Header() {
   const { t } = useTranslation()
   // The HUD page has nothing to filter: its figures come from every hand of the opponents.
   const { pathname } = useLocation()
+  const showingSpins = useHandsStore((s) => s.viewMode === 'tournaments')
   const hideFilters = pathname === '/hud' || pathname === '/settings'
   const app = useAppStore()
   const filters = useFilterStore()
@@ -502,7 +504,7 @@ export default function Header() {
             )}
           </div>
 
-          {pathname === '/' && (
+          {(pathname === '/' || (pathname === '/hands' && showingSpins)) && (
             <label className="flex shrink-0 items-center gap-2 whitespace-nowrap" title={t('dashboard.tables_hint')}>
               <span className={FILTER_SEPARATOR} />
               <span className={FILTER_LABEL}>{t('common.table')}</span>

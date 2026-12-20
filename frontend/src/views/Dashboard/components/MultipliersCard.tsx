@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
+import { useHandsStore } from '@/stores/handsStore'
 import clsx from 'clsx'
 import Card from '@/components/ui/Card'
 import LoadingOverlay from '@/components/ui/LoadingOverlay'
@@ -30,6 +32,8 @@ const headerCell = 'px-3.5 py-2.5 text-[11px] font-medium uppercase tracking-[.0
 /** Results by Spin multiplier, for the hero and the period selected in the filters. */
 export default function MultipliersCard() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
+  const showMultiplier = useHandsStore((s) => s.showMultiplier)
   const heroName = useFilterStore((s) => s.heroName)
   const dateRange = useFilterStore((s) => s.dateRange)
   const selectedSession = useFilterStore((s) => s.selectedSession)
@@ -48,6 +52,7 @@ export default function MultipliersCard() {
     }
     let cancelled = false
     // Loading starts with the filter change, not after the debounce, so stale rows are never shown as current.
+    setStats([])
     setIsLoading(true)
     const timer = setTimeout(async () => {
       try {
@@ -105,9 +110,15 @@ export default function MultipliersCard() {
             </thead>
             <tbody>
               {stats.map((s) => (
-                <tr key={s.multiplier} className="border-t border-[#1f242c] hover:bg-white/5">
+                <tr key={s.multiplier} className="cursor-pointer border-t border-[#1f242c] hover:bg-white/5 focus-within:bg-white/5"
+                  onClick={() => {
+                    showMultiplier(s.multiplier)
+                    navigate('/hands')
+                  }}
+                >
                   <td className="px-4 py-2">
-                    <span className={clsx('inline-flex min-w-[54px] items-center justify-center rounded-md px-2.5 py-0.5 font-mono text-xs font-semibold', badgeClass(s.multiplier))}>x{s.multiplier}</span>
+                    <button type="button" aria-label={t('multipliers.open_history', { value: s.multiplier })}
+                      className={clsx('inline-flex min-w-[54px] items-center justify-center rounded-md px-2.5 py-0.5 font-mono text-xs font-semibold', badgeClass(s.multiplier))}>×{s.multiplier}</button>
                   </td>
                   <td className="px-4 py-2 text-center font-mono text-gray-100">{s.totalCount}</td>
                   <td className="px-4 py-2">

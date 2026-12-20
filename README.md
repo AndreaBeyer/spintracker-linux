@@ -45,6 +45,8 @@ In **Automatic import**, enable **Import hands automatically** and use **Choose 
 
 In the **Hero** menu, select your player names across rooms to see their combined results. Click a name again to remove it. SpinTracker remembers the selection locally without changing saved aliases or hand histories. Only select your own accounts.
 
+Select any dashboard multiplier row to open the matching Spins in History. Remove the multiplier there to keep browsing with the same accounts, period, buy-in and simultaneous table count.
+
 The dashboard divides net profit (actual ROI) and EV profit (theoretical ROI) by total buy-ins including fees for the selected tournaments. Each Spin counts once, even across mixed stakes. Both figures use the observed prize pools and are unavailable when prizes or entry costs are missing.
 
 The Simultaneous tables filter groups Spins by peak active tables (including their own) across the selected heroes before date and buy-in filters. Each Spin runs from its first recorded hand up to, but excluding, its last. Spins without two distinct usable timestamps appear only under All. The 6+ group includes every peak of six or more.

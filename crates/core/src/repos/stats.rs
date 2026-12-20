@@ -69,17 +69,30 @@ pub struct ChartQuery {
 const HANDS_COVERED: &str = "hands h INDEXED BY idx_hands_cover";
 
 /// SQL pieces and bound values of a hero-scoped query.
-struct Scope {
+pub(super) struct Scope {
     /// The `hands` table with its alias, read through the covering index when no date range
     /// narrows the scan (see `idx_hands_cover`).
-    hands: &'static str,
-    join: String,
-    where_clause: String,
+    pub(super) hands: &'static str,
+    pub(super) join: String,
+    pub(super) where_clause: String,
     binds: Vec<(&'static str, SqlValue)>,
 }
 
+pub(super) fn tournament_scope(
+    conn: &Connection,
+    hero: Option<&str>,
+    from: &Option<String>,
+    to: &Option<String>,
+    buy_in: Option<f64>,
+    tables: Option<usize>,
+) -> Result<Scope> {
+    let mut target = scope(hero, non_empty(from), non_empty(to), buy_in, true, &[]);
+    filter_tables(conn, hero, tables, &mut target)?;
+    Ok(target)
+}
+
 impl Scope {
-    fn params(&self) -> Vec<(&str, &dyn ToSql)> {
+    pub(super) fn params(&self) -> Vec<(&str, &dyn ToSql)> {
         self.binds.iter().map(|(name, value)| (*name, value as &dyn ToSql)).collect()
     }
 }
@@ -944,8 +957,7 @@ pub struct MultiplierStats {
 
 pub fn multiplier_stats(conn: &Connection, q: &StatsQuery) -> Result<Vec<MultiplierStats>> {
     let hero = resolve_hero(conn, q.hero_name.as_deref())?;
-    let mut scope = scope(hero.as_deref(), non_empty(&q.date_from), non_empty(&q.date_to), q.buy_in, true, &[]);
-    filter_tables(conn, hero.as_deref(), q.simultaneous_tables, &mut scope)?;
+    let scope = tournament_scope(conn, hero.as_deref(), &q.date_from, &q.date_to, q.buy_in, q.simultaneous_tables)?;
 
     let mut stmt = conn.prepare(&format!(
         "SELECT multiplier, COUNT(*) as total, SUM(CASE WHEN is_won THEN 1 ELSE 0 END) as wins

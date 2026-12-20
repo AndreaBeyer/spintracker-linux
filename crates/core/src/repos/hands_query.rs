@@ -42,6 +42,9 @@ pub const DEFAULT_PAGE_SIZE: i64 = 50;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct HandsQuery {
+    pub multiplier: Option<i32>,
+    pub buy_in: Option<f64>,
+    pub simultaneous_tables: Option<usize>,
     pub page: i64,
     pub limit: i64,
     pub date_from: Option<String>,
@@ -60,6 +63,9 @@ pub struct HandsQuery {
 impl Default for HandsQuery {
     fn default() -> Self {
         Self {
+            multiplier: None,
+            buy_in: None,
+            simultaneous_tables: None,
             page: 1,
             limit: DEFAULT_PAGE_SIZE,
             date_from: None,

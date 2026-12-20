@@ -854,6 +854,9 @@
     }
   },
   "multipliers": {
+    "open_history": "Voir les Spins ×{{value}} dans l’historique",
+    "active_filter": "Multiplicateur : ×{{value}}",
+    "remove_filter": "Retirer le filtre multiplicateur ×{{value}}",
     "title": "Multiplicateurs",
     "subtitle": "Statistiques par multiplicateur de spin",
     "multiplier": "Multiplicateur",

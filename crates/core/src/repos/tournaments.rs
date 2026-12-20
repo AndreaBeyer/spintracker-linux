@@ -1,12 +1,11 @@
 //! The tournaments list: one row per tournament with its euro result.
 
 use chrono::NaiveDateTime;
-use rusqlite::types::Value as SqlValue;
-use rusqlite::{Connection, ToSql};
+use rusqlite::Connection;
 use serde::Serialize;
 
-use super::hands_query::{hero_join, HandsQuery};
-use super::stats::{Room, TournamentFigures};
+use super::hands_query::HandsQuery;
+use super::stats::{tournament_scope, Room, TournamentFigures};
 use crate::Result;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -48,45 +47,21 @@ fn parse_start(raw: &str) -> NaiveDateTime {
 }
 
 pub fn get_tournaments(conn: &Connection, q: &HandsQuery) -> Result<TournamentsResult> {
-    let mut clauses = vec!["h.player_count <= 3".to_string()];
-    let mut binds: Vec<(&'static str, SqlValue)> = Vec::new();
     let hero = q.hero_name.as_deref().filter(|h| !h.is_empty());
-    if let Some(name) = hero {
-        // The hero's rows are joined below: a second EXISTS check per hand would add nothing.
-        binds.push(("@heroName", SqlValue::Text(name.into())));
-    }
-    if let Some(d) = q.date_from.as_deref().filter(|d| !d.is_empty()) {
-        clauses.push("h.date_time >= @dateFrom".into());
-        let d = if d.contains(' ') { d.to_string() } else { format!("{d} 00:00:00") };
-        binds.push(("@dateFrom", SqlValue::Text(d)));
-    }
-    if let Some(d) = q.date_to.as_deref().filter(|d| !d.is_empty()) {
-        clauses.push("h.date_time <= @dateTo".into());
-        let d = if d.contains(' ') { d.to_string() } else { format!("{d} 23:59:59") };
-        binds.push(("@dateTo", SqlValue::Text(d)));
-    }
-
+    let scope = tournament_scope(conn, hero, &q.date_from, &q.date_to, q.buy_in, q.simultaneous_tables)?;
     let sql = format!(
         "SELECT h.game_id, h.room, MIN(h.date_time) as start_time, h.buy_in, h.prize_pool, COUNT(*) as hand_count,
                 SUM(ph.net_profit) as chip_profit, AVG(ph.ev_chips) as avg_cev, MIN(h.player_count) as lowest_players,
                 MAX(h.multiplier) as multiplier, MAX(h.position) as position
          FROM {}
          {}
-         WHERE {}
+         {}
          GROUP BY +h.game_id, h.room",
-        // The covering index cannot seek a date range: it only serves scans of the whole history.
-        if q.date_from.as_deref().is_none_or(str::is_empty) && q.date_to.as_deref().is_none_or(str::is_empty) {
-            "hands h INDEXED BY idx_hands_cover"
-        } else {
-            "hands h"
-        },
-        hero_join(hero),
-        clauses.join(" AND ")
+        scope.hands, scope.join, scope.where_clause
     );
-    let params: Vec<(&str, &dyn ToSql)> = binds.iter().map(|(n, v)| (*n, v as &dyn ToSql)).collect();
     let mut stmt = conn.prepare(&sql)?;
     let mut all: Vec<TournamentSummary> = stmt
-        .query_map(&params[..], |r| {
+        .query_map(&scope.params()[..], |r| {
             let start = parse_start(&r.get::<_, String>(2)?);
             let buy_in = r.get::<_, Option<f64>>(3)?.unwrap_or(0.0);
             let prize_pool = r.get::<_, Option<f64>>(4)?.unwrap_or(0.0);
@@ -120,6 +95,9 @@ pub fn get_tournaments(conn: &Connection, q: &HandsQuery) -> Result<TournamentsR
         })?
         .collect::<std::result::Result<_, _>>()?;
 
+    if let Some(multiplier) = q.multiplier {
+        all.retain(|t| t.multiplier == multiplier);
+    }
     match q.result.as_deref().map(str::to_lowercase).as_deref() {
         Some("won") => all.retain(|t| t.net_profit > 0.0),
         Some("lost") => all.retain(|t| t.net_profit <= 0.0),
