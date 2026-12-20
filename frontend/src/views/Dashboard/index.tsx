@@ -166,7 +166,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_380px] gap-4 items-stretch">
         <section className="hero-card flex flex-col min-w-0">
           <LoadingOverlay loading={isLoading}>
-          <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="stat-label">{t('dashboard.total_profit') + rangeLabel}</div>
               <div className={clsx('mt-1 font-mono text-5xl font-semibold leading-[1.1]', totalProfit >= 0 ? 'text-profit-positive' : 'text-profit-negative')}>
