@@ -3877,7 +3877,7 @@ dependencies = [
 
 [[package]]
 name = "spintracker"
-version = "1.6.4"
+version = "1.6.5"
 dependencies = [
  "chrono",
  "log",
