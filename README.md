@@ -55,6 +55,8 @@ The Simultaneous tables filter groups Spins by peak active tables (including the
 
 The dashboard shows average spins, net profit and EV profit per day played and per hour of session time for the selected filters. Concurrent tables count once toward play time. Gaps longer than two hours separate sessions.
 
+The dashboard also shows range adherence: the share of the compared decisions that follow your saved ranges, over the same hero, period, buy-in and simultaneous table filters, with the depth rule chosen in Ranges. Decisions without a range never count as deviations. The card reads N/A when no decision can be compared under the active filters, and stays hidden while no range is recorded.
+
 The euro chart compares cumulative net profit and EV profit by date or tournament across all positions. The position filter applies only to the chips chart. Click either legend entry to hide or show its line.
 
 ## Credits and license

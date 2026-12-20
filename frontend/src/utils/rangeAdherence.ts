@@ -53,6 +53,8 @@ export interface PositionTally extends Tally {
 export type OpponentFilter = 'all' | 'any' | 'reg'
 
 export interface AdherenceSummary {
+  /** Whether the player recorded any range at all: a card hides rather than showing N/A. */
+  hasRanges: boolean
   compared: number
   matches: number
   deviations: number

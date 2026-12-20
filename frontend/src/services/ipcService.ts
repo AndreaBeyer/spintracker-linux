@@ -174,7 +174,8 @@ export const ipcService = {
   deleteRangeProgram: (id: number) => backend('DELETE', `/ranges/programs/${id}`),
   getRangeSettings: () => backend('GET', '/ranges/settings'),
   saveRangeSettings: (patch: Json) => backend('POST', '/ranges/settings', patch),
-  getRangeAdherence: (heroName: string, from?: string | null, to?: string | null, opponent?: string | null) => backend('GET', `/ranges/adherence${query({ heroName, from, to, opponent })}`),
+  getRangeAdherence: (heroName: string, from?: string | null, to?: string | null, opponent?: string | null, buyIn?: number | null, simultaneousTables?: number | null) =>
+    backend('GET', `/ranges/adherence${query({ heroName, from, to, opponent, buyIn, simultaneousTables })}`),
   getRangeAdherenceScenario: (scenarioId: number, heroName: string, from?: string | null, to?: string | null) =>
     backend('GET', `/ranges/adherence/${scenarioId}${query({ heroName, from, to })}`),
   getReview: (heroName?: string | null) => backend('GET', `/ranges/review${query({ heroName })}`),
