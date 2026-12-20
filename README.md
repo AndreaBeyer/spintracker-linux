@@ -10,7 +10,36 @@ SpinTracker runs natively on Linux. Import your Spin & Go hand histories, review
 
 The x86-64 package was built on Ubuntu 24.04 and tested on Debian 13. It may also work on Ubuntu 24.04 LTS and other recent Debian or Ubuntu derivatives. These configurations have not been tested.
 
-The Players tab shows a post-session estimate for each room separately. It counts first decisions on the button in unopened three-handed pots at 15–25 effective big blinds, including folds. “Likely recreational” requires at least 50 opportunities, at least 20% open-limps and more limps than raises. Opening shoves count as raises. This indicator never changes player labels or HUD data.
+## Differences from the Windows version
+
+This comparison covers [SpinTracker for Linux 1.6.4](https://github.com/AndreaBeyer/spintracker-linux/releases/tag/v1.6.4) and the original [SpinTracker for Windows 1.6.0](https://github.com/florentvdry/spintracker/releases/tag/v1.6.0). Both support post-session analysis, hand replay and range study. See the [full source comparison](https://github.com/AndreaBeyer/spintracker-linux/compare/6bc4818...v1.6.4) for technical changes.
+
+### Installation and Linux support
+
+- **Native Linux app:** SpinTracker uses WebKitGTK and runs without Wine, a Windows VM or Microsoft Edge WebView2. The amd64 `.deb` was tested on Debian 13.
+- **Signed updates:** The Linux app checks at startup and in **Settings → About**. It downloads Linux packages from this fork, not Windows installers.
+- **No live HUD on Linux:** The HUD tab is hidden. Opening a saved HUD view takes you to the dashboard. The original Windows version supports the live HUD on Winamax and Unibet.
+- **Linux branding:** A Tux badge identifies the fork in the app icon, navigation bar and startup screen.
+
+### Import and accounts
+
+- **Recursive auto-import:** SpinTracker watches subfolders for Winamax and Unibet text histories and Betclic ZIP archives. You still export the Betclic archives yourself, but you don’t have to extract or import them manually.
+- **Multiple Hero accounts:** Combine your own accounts across poker rooms, identify them by their room logos and keep your selection between launches.
+
+### Dashboard and history
+
+- **Simultaneous tables:** The themed **TABLE** menu filters Spins by the peak number of tables active at once, from **1** to **6+**. Spins with unknown duration appear only under **All**.
+- **ROI and EV:** Compare actual ROI and EV-adjusted ROI in one card. The dashboard also shows theoretical net EV per Spin as a separate figure. The ROI, daily and hourly cards use vertical dividers to separate their figures.
+- **Daily and hourly averages:** Review Spins, net profit and EV profit per day played and per hour.
+- **Euro chart:** Compare cumulative net profit and EV by date or tournament, across all positions. The position filter only affects the chips chart.
+- **Sessions and dates:** Scroll through the ten latest sessions. The period menu starts with **All**, includes **Yesterday** and uses whole days in local time.
+- **Multipliers:** Click a multiplier to open the corresponding Spins in **History**, keeping the active accounts, period, buy-in and table-count filters.
+
+### Player analysis
+
+- **Statistics by position:** Compare preflop stats by position in three-handed and heads-up play. Combined postflop and showdown figures are shown once, with their scope labelled. The selected profile and player are easier to read on dark backgrounds.
+- **Player labels:** Restore automatic regular-player detection after manually classifying a player.
+- **Button openings:** Review opening limps and raises separately for each poker room. The **Likely recreational** badge requires at least 50 unopened three-handed button opportunities at 15–25 effective big blinds, at least 20% open-limps and more limps than raises. Folds count as opportunities and opening shoves count as raises. It’s a post-session indicator, not a judgment of skill, and it doesn’t change manual labels.
 
 ## Playing poker on Linux
 
@@ -49,7 +78,7 @@ In the **Hero** menu, select your player names across rooms to see their combine
 
 Select any dashboard multiplier row to open the matching Spins in History. Remove the multiplier there to keep browsing with the same accounts, period, buy-in and simultaneous table count.
 
-The dashboard divides net profit (actual ROI) and EV profit (theoretical ROI) by total buy-ins including fees for the selected tournaments. Each Spin counts once, even across mixed stakes. Both figures use the observed prize pools and are unavailable when prizes or entry costs are missing.
+The dashboard divides net profit (actual ROI) and EV profit (EV-adjusted ROI) by total buy-ins including fees for the selected tournaments. Each Spin counts once, even across mixed stakes. Both figures use the observed prize pools and are unavailable when prizes or entry costs are missing.
 
 The Simultaneous tables filter groups Spins by peak active tables (including their own) across the selected heroes before date and buy-in filters. Each Spin runs from its first recorded hand up to, but excluding, its last. Spins without two distinct usable timestamps appear only under All. The 6+ group includes every peak of six or more.
 
