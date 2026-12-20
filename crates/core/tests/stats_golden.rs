@@ -102,7 +102,7 @@ fn dashboard(q: StatsQuery) -> Value {
     // Depends on today's date.
     v.as_object_mut().unwrap().remove("sessions_this_month");
     // Added after the former backend: it has no counterpart in the golden files.
-    for added in ["unpriced_tournaments", "total_ev_profit", "luck_profit", "main_room", "averages", "theoretical_groups"] {
+    for added in ["unpriced_tournaments", "total_ev_profit", "luck_profit", "main_room", "averages", "theoretical_groups", "total_buy_ins"] {
         v.as_object_mut().unwrap().remove(added);
     }
     v
@@ -131,6 +131,7 @@ fn theoretical_groups_count_spins_and_use_filtered_adjusted_chips() {
     let spins: u64 = groups.iter().map(|group| group["spins"].as_u64().unwrap()).sum();
     let chips: f64 = groups.iter().map(|group| group["chips"].as_f64().unwrap()).sum();
     assert_eq!(spins, stats["total_tournaments"]);
+    assert_eq!(stats["total_buy_ins"], spins as f64 * 2.0);
     assert!((chips - stats["total_ev"].as_f64().unwrap()).abs() < 1e-6);
 }
 
@@ -451,4 +452,43 @@ fn equity_matches_the_former_backend() {
     let aces = calculate_equity("Ah Ad", "Kc Kd", "2c 7d 9h", None).unwrap();
     assert!((aces.hero_equity - 91.61616161616162).abs() < 1e-9);
     assert_eq!(calculate_equity("Zz Ad", "Kc Kd", "", None).unwrap_err().to_string(), "Invalid card rank: 'Z'");
+}
+
+#[test]
+fn dashboard_filters_profit_and_counts_each_buy_in_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = Database::open(dir.path().join("roi.db")).unwrap();
+    let conn = db.conn().unwrap();
+    conn.execute("INSERT INTO players (name, room) VALUES ('Hero', 'Unibet')", []).unwrap();
+    for (hand, game, stake, stack, day) in [
+        ("a", "classic", 1, 750, 1),
+        ("b", "classic", 1, 750, 1),
+        ("c", "flash", 1, 300, 1),
+        ("d", "other", 5, 750, 2),
+    ] {
+        conn.execute(
+            "INSERT INTO hands (id, game_id, room, buy_in, player_count, date_time, prize_pool, position)
+             VALUES (?1, ?2, 'Unibet', ?3, 2, ?4, ?3 * 2, 1)",
+            rusqlite::params![hand, game, stake, format!("2026-01-{day:02} 12:00:00")],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO player_hands (hand_id, player_name, stack, cards, net_won_adjusted)
+             VALUES (?1, 'Hero', ?2, 'As Ks', 10), (?1, 'Opponent', ?2, '', -10)",
+            rusqlite::params![hand, stack],
+        ).unwrap();
+    }
+    let mut q = StatsQuery { hero_name: Some("Hero".into()), ..Default::default() };
+    let all = stats::dashboard_stats(&conn, &q).unwrap();
+    assert_eq!(all["total_buy_ins"], 7.0);
+    assert_eq!(all["total_profit"], 7.0);
+    q.buy_in = Some(1.0);
+    let filtered = stats::dashboard_stats(&conn, &q).unwrap();
+    assert_eq!(filtered["total_buy_ins"], 2.0);
+    assert_eq!(filtered["total_profit"], 2.0);
+    assert_eq!(filtered["total_ev_profit"], -0.63);
+    q.buy_in = None;
+    q.date_from = Some("2026-01-02".into());
+    let day = stats::dashboard_stats(&conn, &q).unwrap();
+    assert_eq!(day["total_buy_ins"], 5.0);
+    assert_eq!(day["total_profit"], 5.0);
 }

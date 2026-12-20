@@ -45,7 +45,7 @@ In **Automatic import**, enable **Import hands automatically** and use **Choose 
 
 In the **Hero** menu, select your player names across rooms to see their combined results. Click a name again to remove it. SpinTracker remembers the selection locally without changing saved aliases or hand histories. Only select your own accounts.
 
-The dashboard estimates theoretical net EV in euros per Spin from each room, format and stake's average adjusted chips and published multiplier frequencies. It weights groups by Spin count and shows “Unavailable” if any group lacks a verified table. Supported tables cover [Betclic Spin & Rush](https://kairospin.fr/guide/spin-rush-betclic) (€0.20 through €100 and the separate €200 table) and [Winamax Expresso and Expresso Nitro](https://kairospin.fr/guide/expresso-winamax) (€5). Actual draws still determine the separate EV profit metric.
+The dashboard divides net profit (actual ROI) and EV profit (theoretical ROI) by total buy-ins including fees for the selected tournaments. Each Spin counts once, even across mixed stakes. Both figures use the observed prize pools and are unavailable when prizes or entry costs are missing.
 
 The dashboard shows average spins, net profit and EV profit per day played and per hour of session time for the selected filters. Concurrent tables count once toward play time. Gaps longer than two hours separate sessions.
 

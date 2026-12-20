@@ -1,4 +1,3 @@
-import { useMemo } from 'react'
 import { TrendingUp, Zap } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
@@ -9,7 +8,7 @@ import { useAppStore } from '@/stores/appStore'
 import { useFilterStore } from '@/stores/filterStore'
 import { formatProfit } from '@/utils/formatters'
 import MultipliersCard from './components/MultipliersCard'
-import { theoreticalEv } from './theoreticalEv'
+import { dashboardRoi } from './dashboardRoi'
 import SessionList from './components/SessionList'
 
 interface CevRow {
@@ -20,7 +19,7 @@ interface CevRow {
 }
 
 export default function Dashboard() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const stats = useAppStore((s) => s.dashboardStats) ?? {}
   const sessions = useAppStore((s) => s.sessions)
   const heroName = useFilterStore((s) => s.heroName)
@@ -80,11 +79,25 @@ export default function Dashboard() {
     },
   ]
 
-  const estimatedEv = useMemo(() => theoreticalEv(stats.theoretical_groups), [stats.theoretical_groups])
   const totalProfit = stats.total_profit || 0
   const evProfit = stats.total_ev_profit || 0
   const luckProfit = stats.luck_profit || 0
-  const unpriced: number =stats.unpriced_tournaments || 0
+  const unpriced: number = stats.unpriced_tournaments || 0
+  const roi = dashboardRoi(stats.total_buy_ins, stats.total_profit, stats.total_ev_profit, unpriced)
+  const roiRows = [
+    {
+      label: t('dashboard.actual_roi'),
+      hint: t('dashboard.actual_roi_hint'),
+      value: roi.actual,
+      tone: (roi.actual ?? 0) >= 0 ? 'text-profit-positive' : 'text-profit-negative',
+    },
+    {
+      label: t('dashboard.theoretical_roi'),
+      hint: t('dashboard.theoretical_roi_hint'),
+      value: roi.theoretical,
+      tone: 'text-yellow-500',
+    },
+  ]
   const maxAbsCev = Math.max(1, ...positionGroups.flatMap((g) => g.rows.map((r) => Math.abs(r.cev.value))))
 
   return (
@@ -94,47 +107,51 @@ export default function Dashboard() {
           <h1 className="page-title">{t('dashboard.title')}</h1>
           <p className="page-subtitle">{t('dashboard.subtitle')}</p>
         </div>
-        <LoadingOverlay loading={isLoading} className="shrink-0">
-          <Card className="whitespace-nowrap">
-            <div title={t('dashboard.theoretical_ev_hint')}>
-              <div className="stat-label">{t('dashboard.theoretical_ev')}</div>
-              <div className="mt-1 flex items-baseline gap-2 text-sm text-gray-400">
-                {estimatedEv === null ? t('dashboard.theoretical_ev_unavailable') : (
-                  <>
-                    <span className="font-mono text-base font-semibold text-yellow-500">{formatProfit(estimatedEv)}</span>
-                    {t('dashboard.per_spin')}
-                  </>
-                )}
-              </div>
-            </div>
-          </Card>
-        </LoadingOverlay>
-        <LoadingOverlay loading={isLoading}>
-          <dl aria-label={t('dashboard.averages')} className="flex flex-wrap gap-y-2 sm:divide-x sm:divide-dark-200">
+        <LoadingOverlay loading={isLoading} className="ml-auto min-w-0">
+          <div role="group" aria-label={t('dashboard.averages')} className="flex flex-wrap justify-end gap-3">
+            <Card>
+              <dl className="flex gap-5 whitespace-nowrap">
+                {roiRows.map(({ label, hint, value, tone }) => (
+                  <div key={label} title={hint}>
+                    <dt className="stat-label">{label}</dt>
+                    <dd className={clsx(
+                      'mt-1',
+                      value === null ? 'text-sm leading-6 text-gray-400' : ['font-mono text-base font-semibold', tone],
+                    )}>
+                      {value === null ? t('dashboard.roi_unavailable') : value.toLocaleString(i18n.language, {
+                        style: 'percent', signDisplay: 'exceptZero', minimumFractionDigits: 2, maximumFractionDigits: 2,
+                      })}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </Card>
             {activityRows.map(({ label, spins, profit, expectedProfit }) => (
-              <div key={label} className="pr-5 last:pr-0 sm:pl-5 sm:first:pl-0">
-                <dt className="stat-label">{label}</dt>
-                <dd className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm">
-                  <span className="font-mono text-base font-semibold text-gray-100">
-                    {spins?.toLocaleString(undefined, { maximumFractionDigits: 1 }) ?? '—'}
-                  </span>
-                  <span className="text-gray-400">{t('dashboard.spins')}</span>
-                  <span aria-hidden="true" className="text-gray-600">·</span>
-                  <span title={t('dashboard.net_profit')} className={clsx(
-                    'whitespace-nowrap',
-                    typeof profit !== 'number' ? 'text-gray-500' : profit >= 0 ? 'text-profit-positive' : 'text-profit-negative',
-                  )}>
-                    <span className="text-xs">{t('dashboard.net_short')}</span>{' '}
-                    <span className="font-mono text-base font-semibold">{formatProfit(profit)}</span>
-                  </span>
-                  <span className="whitespace-nowrap text-yellow-500" title={t('dashboard.ev_profit_hint')}>
-                    <span className="text-xs">{t('dashboard.ev_short')}</span>{' '}
-                    <span className="font-mono text-base font-semibold">{formatProfit(expectedProfit)}</span>
-                  </span>
-                </dd>
-              </div>
+              <Card key={label}>
+                <dl>
+                  <dt className="stat-label">{label}</dt>
+                  <dd className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm">
+                    <span className="font-mono text-base font-semibold text-gray-100">
+                      {spins?.toLocaleString(undefined, { maximumFractionDigits: 1 }) ?? '—'}
+                    </span>
+                    <span className="text-gray-400">{t('dashboard.spins')}</span>
+                    <span aria-hidden="true" className="text-gray-600">·</span>
+                    <span title={t('dashboard.net_profit')} className={clsx(
+                      'whitespace-nowrap',
+                      typeof profit !== 'number' ? 'text-gray-500' : profit >= 0 ? 'text-profit-positive' : 'text-profit-negative',
+                    )}>
+                      <span className="text-xs">{t('dashboard.net_short')}</span>{' '}
+                      <span className="font-mono text-base font-semibold">{formatProfit(profit)}</span>
+                    </span>
+                    <span className="whitespace-nowrap text-yellow-500" title={t('dashboard.ev_profit_hint')}>
+                      <span className="text-xs">{t('dashboard.ev_short')}</span>{' '}
+                      <span className="font-mono text-base font-semibold">{formatProfit(expectedProfit)}</span>
+                    </span>
+                  </dd>
+                </dl>
+              </Card>
             ))}
-          </dl>
+          </div>
         </LoadingOverlay>
       </div>
 

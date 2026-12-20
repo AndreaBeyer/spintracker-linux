@@ -620,6 +620,8 @@ pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
 
     let mut tournaments_won = 0;
     let mut unpriced_tournaments = 0;
+    let mut total_buy_ins = 0.0;
+    let mut known_costs = true;
     let mut total_profit_euro = 0.0;
     let mut total_ev_profit_euro = 0.0;
     let mut tournaments_by_room = [0usize; KNOWN_ROOMS.len()];
@@ -630,6 +632,8 @@ pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
         if !figures.is_prized() {
             unpriced_tournaments += 1;
         }
+        known_costs &= figures.total_cost() > 0.0 && game_id.1.as_deref().is_some_and(|id| !id.is_empty());
+        total_buy_ins += figures.total_cost();
         total_profit_euro += figures.euro_profit();
         total_ev_profit_euro += figures.expected_euro_profit(chip_ev_by_game.get(game_id).copied().unwrap_or(0.0));
         if let Some(index) = KNOWN_ROOMS.iter().position(|room| *room == figures.room) {
@@ -684,6 +688,7 @@ pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
         "tournaments_won": tournaments_won,
         "unpriced_tournaments": unpriced_tournaments,
         "total_profit": total_profit_euro,
+        "total_buy_ins": known_costs.then_some(total_buy_ins),
         "theoretical_groups": theoretical_groups,
         "total_ev_profit": round_to(total_ev_profit_euro, 2),
         "luck_profit": round_to(total_profit_euro - total_ev_profit_euro, 2),
