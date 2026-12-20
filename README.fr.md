@@ -39,7 +39,7 @@ Pour l’application Windows d’Unibet, nous recommandons [WinBoat](https://www
 
 ## Différences avec la version Windows
 
-Ce comparatif porte sur [SpinTracker pour Linux 1.6.5](https://github.com/AndreaBeyer/spintracker-linux/releases/tag/v1.6.5) et la version originale [SpinTracker pour Windows 1.6.0](https://github.com/florentvdry/spintracker/releases/tag/v1.6.0). Les deux permettent d’analyser ses sessions, de rejouer ses mains et d’étudier ses ranges. Pour les détails techniques, voir le [comparatif complet du code](https://github.com/AndreaBeyer/spintracker-linux/compare/6bc4818...v1.6.5).
+Ce comparatif porte sur [SpinTracker pour Linux 1.6.6](https://github.com/AndreaBeyer/spintracker-linux/releases/tag/v1.6.6) et la version originale [SpinTracker pour Windows 1.6.0](https://github.com/florentvdry/spintracker/releases/tag/v1.6.0). Les deux permettent d’analyser ses sessions, de rejouer ses mains et d’étudier ses ranges. Pour les détails techniques, voir le [comparatif complet du code](https://github.com/AndreaBeyer/spintracker-linux/compare/6bc4818...v1.6.6).
 
 ### Installation et prise en charge de Linux
 
@@ -53,6 +53,7 @@ Ce comparatif porte sur [SpinTracker pour Linux 1.6.5](https://github.com/Andrea
 - **Import automatique des sous-dossiers :** SpinTracker surveille les sous-dossiers pour les historiques texte Winamax et Unibet et les ZIP Betclic. Les exports Betclic proviennent toujours du logiciel de poker ; SpinTracker les lit sans décompression manuelle.
 - **Archives journalières Betclic :** Dans **Paramètres → Import automatique → Betclic**, SpinTracker regroupe les mains par date de jeu et crée un ZIP sans doublons par jour : `AAAA/MM/JJ/AAAA-MM-JJ.zip`. Seules les mains manquantes sont ajoutées à la base. Un nouveau profil Linux présélectionne `Documents/Betclic` et `Documents/Betclic archive` ; les réglages existants sont conservés.
 - **Archivage automatique ou manuel :** Le traitement automatique reste en arrière-plan, ignore les ZIP inchangés si leurs archives sont toujours présentes et ne signale que les changements ou problèmes. **Archiver maintenant** relit tous les ZIP d’arrivée, même ceux déjà traités. Les originaux sont conservés par défaut ; la mise à la corbeille est facultative et exige un archivage et un import vérifiés. Les archives journalières sont conservées.
+- **Bilan de l’import manuel :** Le bilan distingue les nouvelles mains, celles déjà en base et celles qui n’ont pas pu être importées. Si l’archivage Betclic est activé, les ZIP sélectionnés avec **Importer** sont aussi archivés, même hors du dossier surveillé.
 - **Plusieurs comptes Héro :** Cumulez les résultats de vos propres comptes sur différentes salles, repérez-les grâce à leur logo et retrouvez votre sélection au prochain lancement.
 
 ### Tableau de bord et historique
@@ -60,6 +61,8 @@ Ce comparatif porte sur [SpinTracker pour Linux 1.6.5](https://github.com/Andrea
 - **Tables simultanées :** Le menu **TABLE**, assorti au thème, filtre les Spins selon le nombre maximal de tables actives en même temps, de **1** à **6+**. Les Spins dont la durée est inconnue figurent uniquement dans **Toutes**.
 - **ROI et EV :** Comparez le ROI effectif et le ROI ajusté (EV) dans une même carte. L’EV nette théorique par Spin est un indicateur distinct. Des séparateurs verticaux distinguent les chiffres dans les cartes de ROI, par jour et par heure.
 - **Moyennes par jour et par heure :** Consultez le nombre moyen de Spins, le gain net et le gain attendu (EV) par jour joué et par heure.
+- **Graphique en jetons :** Suivez les gains et l’EV cumulés par main, par tournoi ou par date. L’affichage par main est proposé par défaut, sauf si un autre choix est enregistré.
+- **Variance du cEV :** P10 et P90 encadrent les 80 % centraux des résultats moyens simulés en jetons par tournoi, au même volume que votre sélection. Ce sont des estimations, pas des garanties.
 - **Graphique en euros :** Comparez le gain net et l’EV cumulés par date ou par tournoi, toutes positions confondues. Le filtre de position s’applique uniquement au graphique en jetons.
 - **Sessions et dates :** Faites défiler les dix dernières sessions. La période **Tout** apparaît en premier, **Hier** est accessible en un clic et les dates couvrent des journées entières en heure locale.
 - **Multiplicateurs :** Cliquez sur un multiplicateur pour ouvrir les Spins correspondants dans **Historique**, sans perdre les filtres de compte, de période, de buy-in et de nombre de tables.

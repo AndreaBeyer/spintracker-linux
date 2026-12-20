@@ -39,7 +39,7 @@ For the Unibet Windows desktop client, we recommend [WinBoat](https://www.winboa
 
 ## Differences from the Windows version
 
-This comparison covers [SpinTracker for Linux 1.6.5](https://github.com/AndreaBeyer/spintracker-linux/releases/tag/v1.6.5) and the original [SpinTracker for Windows 1.6.0](https://github.com/florentvdry/spintracker/releases/tag/v1.6.0). Both support post-session analysis, hand replay and range study. See the [full source comparison](https://github.com/AndreaBeyer/spintracker-linux/compare/6bc4818...v1.6.5) for technical changes.
+This comparison covers [SpinTracker for Linux 1.6.6](https://github.com/AndreaBeyer/spintracker-linux/releases/tag/v1.6.6) and the original [SpinTracker for Windows 1.6.0](https://github.com/florentvdry/spintracker/releases/tag/v1.6.0). Both support post-session analysis, hand replay and range study. See the [full source comparison](https://github.com/AndreaBeyer/spintracker-linux/compare/6bc4818...v1.6.6) for technical changes.
 
 ### Installation and Linux support
 
@@ -53,6 +53,7 @@ This comparison covers [SpinTracker for Linux 1.6.5](https://github.com/AndreaBe
 - **Recursive auto-import:** SpinTracker watches subfolders for Winamax and Unibet text histories and Betclic ZIP exports. Betclic exports still come from the poker client; SpinTracker reads the ZIPs without manual extraction.
 - **Betclic daily archives:** In **Settings → Automatic import → Betclic**, SpinTracker groups hands by date played and writes one deduplicated `YYYY/MM/DD/YYYY-MM-DD.zip` per day. Only missing hands are added to the database. A fresh Linux setup preselects `Documents/Betclic` and `Documents/Betclic archive`; existing settings are preserved.
 - **Automatic or manual archiving:** The automatic run is silent while processing, skips unchanged ZIPs whose archives are still present and reports only changes or problems. **Archive now** rereads all incoming ZIPs, including those already handled. Original ZIPs are kept by default; optional Trash placement requires verified archival and import. The daily archives are kept.
+- **Manual import summary:** The result separates newly imported hands, hands already in the database, and entries that could not be imported. When Betclic archiving is enabled, ZIPs selected via **Import** are also archived, even outside the watched folder.
 - **Multiple Hero accounts:** Combine your own accounts across poker rooms, identify them by their room logos and keep your selection between launches.
 
 ### Dashboard and history
