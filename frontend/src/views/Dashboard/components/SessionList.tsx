@@ -5,11 +5,12 @@ import type { Json } from '@/services/ipcService'
 import { useFilterStore } from '@/stores/filterStore'
 import { formatCurrency, formatDate } from '@/utils/formatters'
 
-const RECENT_SESSIONS_SHOWN = 5
+const RECENT_SESSION_LIMIT = 10
+const VISIBLE_SESSIONS = 5
 
 export default function SessionList({ sessions }: { sessions: Json[] }) {
   const { t } = useTranslation()
-  const recent = sessions?.slice(0, RECENT_SESSIONS_SHOWN) ?? []
+  const recent = sessions?.slice(0, RECENT_SESSION_LIMIT) ?? []
   const dateRange = useFilterStore((s) => s.dateRange)
   const selectedSession = useFilterStore((s) => s.selectedSession)
   const setSelectedSession = useFilterStore((s) => s.setSelectedSession)
@@ -21,7 +22,13 @@ export default function SessionList({ sessions }: { sessions: Json[] }) {
   const isSelected = (session: Json) => dateRange === 'session' && selectedSession?.session_date === session.session_date
 
   return (
-    <div className="flex-1 overflow-y-auto pr-2 space-y-3">
+    <div
+      className={clsx(
+        'flex-1 pr-2 space-y-3',
+        // Five 70px rows and four 12px gaps at the default font size.
+        recent.length > VISIBLE_SESSIONS && 'max-h-[398px] overflow-y-auto',
+      )}
+    >
       {recent.map((session) => {
         const selected = isSelected(session)
         return (
