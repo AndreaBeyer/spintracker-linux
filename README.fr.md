@@ -8,22 +8,24 @@ SpinTracker fonctionne nativement sous Linux. Importez vos historiques de Spin &
 
 [Télécharger pour Linux (.deb, amd64)](https://github.com/AndreaBeyer/spintracker-linux/releases) · [Compiler depuis les sources (en anglais)](LINUX.md)
 
-Le paquet Linux x86-64 est destiné aux distributions récentes basées sur Debian ou Ubuntu qui fournissent ses dépendances. Il a été compilé sous Ubuntu 24.04 et testé sous Debian 13 ; les autres distributions n’ont pas été vérifiées.
+Le paquet Linux x86-64 est destiné aux distributions récentes basées sur Debian ou Ubuntu qui fournissent ses dépendances. Le paquet 1.6.5 a été compilé et testé sous Debian 13 ; les autres distributions n’ont pas été vérifiées pour cette version.
 
 ## Différences avec la version Windows
 
-Ce comparatif porte sur [SpinTracker pour Linux 1.6.4](https://github.com/AndreaBeyer/spintracker-linux/releases/tag/v1.6.4) et la version originale [SpinTracker pour Windows 1.6.0](https://github.com/florentvdry/spintracker/releases/tag/v1.6.0). Les deux permettent d’analyser ses sessions, de rejouer ses mains et d’étudier ses ranges. Pour les détails techniques, voir le [comparatif complet du code](https://github.com/AndreaBeyer/spintracker-linux/compare/6bc4818...v1.6.4).
+Ce comparatif porte sur [SpinTracker pour Linux 1.6.5](https://github.com/AndreaBeyer/spintracker-linux/releases/tag/v1.6.5) et la version originale [SpinTracker pour Windows 1.6.0](https://github.com/florentvdry/spintracker/releases/tag/v1.6.0). Les deux permettent d’analyser ses sessions, de rejouer ses mains et d’étudier ses ranges. Pour les détails techniques, voir le [comparatif complet du code](https://github.com/AndreaBeyer/spintracker-linux/compare/6bc4818...v1.6.5).
 
 ### Installation et prise en charge de Linux
 
-- **Application native Linux :** SpinTracker utilise WebKitGTK et fonctionne sans Wine, sans machine virtuelle Windows et sans Microsoft Edge WebView2. Le paquet `.deb` amd64 a été testé sur Debian 13.
-- **Mises à jour signées :** La version Linux vérifie les mises à jour au démarrage et depuis **Paramètres → À propos**. Elle récupère les paquets Linux de ce fork, pas les installateurs Windows.
-- **Pas de HUD en direct sous Linux :** L’onglet HUD est masqué. Si la dernière vue enregistrée était le HUD, l’application ouvre le tableau de bord. La version Windows d’origine prend en charge le HUD en direct sur Winamax et Unibet.
-- **Identité visuelle Linux :** Le pingouin Tux distingue le fork dans l’icône, la barre de navigation et l’écran de démarrage.
+- **Application et paquet Linux natifs :** SpinTracker utilise WebKitGTK et se distribue en `.deb` pour Linux x86-64. La version d’origine utilise WebView2 et un installateur NSIS sous Windows. SpinTracker Linux n’a besoin ni de Wine ni d’une machine virtuelle Windows.
+- **Mises à jour signées :** La version Linux vérifie la dernière release stable de ce fork au démarrage et dans **Paramètres → À propos**. Elle contrôle la signature du paquet et la version signée. La version Windows utilise son propre canal de mise à jour. Sous Linux, si une recherche manuelle échoue, l’application ouvre la page des releases du fork.
+- **HUD en temps réel :** Sous Linux, l’onglet et l’interrupteur HUD sont masqués. Restaurer une vue HUD enregistrée ou ouvrir son adresse renvoie au tableau de bord. La version Windows d’origine prend en charge le HUD en direct sur Winamax et Unibet.
+- **Identité visuelle Linux :** Le pingouin Tux distingue le fork dans l’icône, la barre de navigation et l’écran de démarrage. Cet écran reste visible au moins une seconde. La page **À propos** crédite le projet d’origine et le portage Linux.
 
 ### Import et comptes
 
-- **Import automatique des sous-dossiers :** SpinTracker surveille les sous-dossiers pour les historiques texte Winamax et Unibet et les archives ZIP Betclic. Il faut toujours exporter les archives depuis Betclic, mais plus besoin de les décompresser ni de les importer à la main.
+- **Import automatique des sous-dossiers :** SpinTracker surveille les sous-dossiers pour les historiques texte Winamax et Unibet et les ZIP Betclic. Les exports Betclic proviennent toujours du logiciel de poker ; SpinTracker les lit sans décompression manuelle.
+- **Archives journalières Betclic :** Dans **Paramètres → Import automatique → Betclic**, SpinTracker regroupe les mains par date de jeu et crée un ZIP sans doublons par jour : `AAAA/MM/JJ/AAAA-MM-JJ.zip`. Seules les mains manquantes sont ajoutées à la base. Un nouveau profil Linux présélectionne `Documents/Betclic` et `Documents/Betclic archive` ; les réglages existants sont conservés.
+- **Archivage automatique ou manuel :** Le traitement automatique reste en arrière-plan, ignore les ZIP inchangés si leurs archives sont toujours présentes et ne signale que les changements ou problèmes. **Archiver maintenant** relit tous les ZIP d’arrivée, même ceux déjà traités. Les originaux sont conservés par défaut ; la mise à la corbeille est facultative et exige un archivage et un import vérifiés. Les archives journalières sont conservées.
 - **Plusieurs comptes Héro :** Cumulez les résultats de vos propres comptes sur différentes salles, repérez-les grâce à leur logo et retrouvez votre sélection au prochain lancement.
 
 ### Tableau de bord et historique
@@ -40,6 +42,15 @@ Ce comparatif porte sur [SpinTracker pour Linux 1.6.4](https://github.com/Andrea
 - **Statistiques par position :** Comparez les chiffres préflop par position à trois joueurs et en heads-up. Les chiffres postflop et à l’abattage sont regroupés et leur périmètre est indiqué. Le profil et le joueur sélectionnés sont plus lisibles sur fond sombre.
 - **Étiquettes des joueurs :** Rétablissez la détection automatique des réguliers après avoir classé un joueur manuellement.
 - **Ouvertures au bouton :** Consultez les limps et les relances d’ouverture séparément pour chaque salle. Le badge **Récréatif probable** s’affiche à partir de 50 occasions au bouton en pot non ouvert, à trois joueurs et entre 15 et 25 grosses blindes effectives, avec au moins 20 % de limps et plus de limps que de relances. Les folds comptent comme des occasions et les tapis d’ouverture comme des relances. C’est un indicateur d’après-session, pas un jugement sur le niveau du joueur. Il ne modifie pas les étiquettes manuelles.
+
+- **Menus de l’analyse :** Les listes déroulantes de la vue Analyse restent lisibles à l’ouverture sous Linux.
+
+### Ranges et replayer
+
+- **Respect des ranges dans le tableau de bord :** Consultez la part des décisions comparables qui respectent vos ranges enregistrées, selon les filtres actifs du tableau de bord. La carte est masquée si aucune range n’est enregistrée.
+- **Scénarios sans range :** Le rapport affiche tous les scénarios non couverts. Dépliez un scénario pour consulter les mains associées et les ouvrir dans le replayer, même si ce scénario ne peut pas être créé depuis l’éditeur.
+- **Blinds forcées à tapis :** Une blind forcée qui prend le reste du tapis n’est plus traitée comme un tapis volontaire lors de la comparaison avec une range.
+- **Copie dans le replayer :** Le bouton **Copier** du panneau **Actions** copie la chronologie de la main au format texte.
 
 ## Jouer au poker sous Linux
 
@@ -77,6 +88,14 @@ Dans **Import automatique**, activez **Importer les mains automatiquement**, pui
 | Winamax | Sélectionnez le dossier contenant les historiques de mains au format texte. |
 | Betclic | Déposez chaque archive ZIP exportée dans le dossier surveillé, sans la décompresser. |
 | Unibet | Utilisez les exports automatiques au format texte, généralement enregistrés sous Windows dans `Documents\Unibet Poker\History\Exports\Automatic`. Avec WinBoat, copiez-les dans le dossier partagé si nécessaire. |
+
+### Archives journalières Betclic sous Linux
+
+Sur un nouveau profil, SpinTracker crée et sélectionne `Betclic` pour les ZIP d’origine et `Betclic archive` pour les archives journalières dans le dossier Documents du système. Les réglages existants restent en place. Choisissez un dossier d’archives distinct des dossiers surveillés.
+
+Déposez les ZIP Betclic sans les extraire. SpinTracker regroupe les mains par **date de jeu**, même si l’export contient plusieurs jours, et crée un ZIP par jour, par exemple `Betclic archive/2026/12/20/2026-12-20.zip`. Une main présente dans plusieurs exports n’est conservée qu’une fois dans l’archive, et seules les mains absentes de la base sont importées.
+
+Sur un profil existant, activez à la fois l’import automatique et l’archivage automatique Betclic si vous souhaitez ce traitement en arrière-plan. Sans archivage, l’import automatique ajoute les mains sans créer de ZIP journalier. **Archiver maintenant** relit tous les ZIP d’origine des dossiers Betclic et de leurs sous-dossiers, même déjà traités. Les originaux restent en place par défaut. Si vous choisissez la mise à la corbeille, seuls les originaux dont l’archivage et l’import sont vérifiés y sont déplacés. Les ZIP à vérifier restent en place et les archives journalières sont conservées.
 
 ## Analyser ses résultats
 

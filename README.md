@@ -8,23 +8,24 @@ SpinTracker runs natively on Linux. Import your Spin & Go hand histories, review
 
 [Download for Linux (.deb, amd64)](https://github.com/AndreaBeyer/spintracker-linux/releases) · [Build from source](LINUX.md)
 
-The Linux x86-64 package is intended for recent Debian- and Ubuntu-based distributions that provide its dependencies. It was built on Ubuntu 24.04 and tested on Debian 13; other distributions have not been verified.
+The Linux x86-64 package is intended for recent Debian- and Ubuntu-based distributions that provide its dependencies. The 1.6.5 package was built and tested on Debian 13; other distributions have not been verified for this release.
 
 ## Differences from the Windows version
 
-This comparison covers [SpinTracker for Linux 1.6.4](https://github.com/AndreaBeyer/spintracker-linux/releases/tag/v1.6.4) and the original [SpinTracker for Windows 1.6.0](https://github.com/florentvdry/spintracker/releases/tag/v1.6.0). Both support post-session analysis, hand replay and range study. See the [full source comparison](https://github.com/AndreaBeyer/spintracker-linux/compare/6bc4818...v1.6.4) for technical changes.
+This comparison covers [SpinTracker for Linux 1.6.5](https://github.com/AndreaBeyer/spintracker-linux/releases/tag/v1.6.5) and the original [SpinTracker for Windows 1.6.0](https://github.com/florentvdry/spintracker/releases/tag/v1.6.0). Both support post-session analysis, hand replay and range study. See the [full source comparison](https://github.com/AndreaBeyer/spintracker-linux/compare/6bc4818...v1.6.5) for technical changes.
 
 ### Installation and Linux support
 
-- **Native Linux app:** SpinTracker uses WebKitGTK and runs without Wine, a Windows VM or Microsoft Edge WebView2. The amd64 `.deb` was tested on Debian 13.
-- **Signed updates:** The Linux app checks at startup and in **Settings → About**. It downloads Linux packages from this fork, not Windows installers.
-- **No live HUD on Linux:** The HUD tab is hidden. Opening a saved HUD view takes you to the dashboard. The original Windows version supports the live HUD on Winamax and Unibet.
-- **Linux branding:** A Tux badge identifies the fork in the app icon, navigation bar and startup screen.
+- **Native Linux app and package:** SpinTracker uses WebKitGTK and ships as a `.deb` for x86-64 Linux. The Windows original uses WebView2 and an NSIS installer. Linux does not need Wine or a Windows VM to run SpinTracker.
+- **Signed updates:** The Linux app checks this fork’s latest stable GitHub release at startup and in **Settings → About**. It verifies the package signature and signed version. The Windows original uses its own updater feed. On Linux, a failed manual check opens the fork’s releases page.
+- **Live HUD:** Linux hides both the HUD tab and its on/off control. Restoring a saved HUD view or opening its route takes you to the dashboard. The Windows original supports the live HUD on Winamax and Unibet.
+- **Linux branding:** A Tux badge identifies the fork in the app icon, navigation bar and startup screen. The splash screen stays visible for at least one second, and **About** credits both the original project and the Linux port.
 
 ### Import and accounts
 
-- **Recursive auto-import:** SpinTracker watches subfolders for Winamax and Unibet text histories and Betclic ZIP archives. You still export the Betclic archives yourself, but you don’t have to extract or import them manually.
-- **Clean Betclic ZIPs:** Use the archive icon beside Import to select overlapping exports and save a new ZIP outside watched folders. No database lookup or import is performed. The tool preserves hand text and deduplicates by Betclic Hand ID. A strict continuation wins over a shorter history, otherwise the first version wins. Conflicts and hands without readable IDs are reported. Unidentified hands are kept separately. Each input and the combined uncompressed output are limited to 256 MiB.
+- **Recursive auto-import:** SpinTracker watches subfolders for Winamax and Unibet text histories and Betclic ZIP exports. Betclic exports still come from the poker client; SpinTracker reads the ZIPs without manual extraction.
+- **Betclic daily archives:** In **Settings → Automatic import → Betclic**, SpinTracker groups hands by date played and writes one deduplicated `YYYY/MM/DD/YYYY-MM-DD.zip` per day. Only missing hands are added to the database. A fresh Linux setup preselects `Documents/Betclic` and `Documents/Betclic archive`; existing settings are preserved.
+- **Automatic or manual archiving:** The automatic run is silent while processing, skips unchanged ZIPs whose archives are still present and reports only changes or problems. **Archive now** rereads all incoming ZIPs, including those already handled. Original ZIPs are kept by default; optional Trash placement requires verified archival and import. The daily archives are kept.
 - **Multiple Hero accounts:** Combine your own accounts across poker rooms, identify them by their room logos and keep your selection between launches.
 
 ### Dashboard and history
@@ -41,6 +42,15 @@ This comparison covers [SpinTracker for Linux 1.6.4](https://github.com/AndreaBe
 - **Statistics by position:** Compare preflop stats by position in three-handed and heads-up play. Combined postflop and showdown figures are shown once, with their scope labelled. The selected profile and player are easier to read on dark backgrounds.
 - **Player labels:** Restore automatic regular-player detection after manually classifying a player.
 - **Button openings:** Review opening limps and raises separately for each poker room. The **Likely recreational** badge requires at least 50 unopened three-handed button opportunities at 15–25 effective big blinds, at least 20% open-limps and more limps than raises. Folds count as opportunities and opening shoves count as raises. It’s a post-session indicator, not a judgment of skill, and it doesn’t change manual labels.
+
+- **Themed controls:** The analysis view’s dropdowns remain readable when opened under Linux.
+
+### Ranges and replayer
+
+- **Range adherence on the dashboard:** See the share of compared decisions that follow your saved ranges, using the active dashboard filters. The card is hidden if no ranges are recorded.
+- **Missing range scenarios:** The adherence report lists all scenarios without a range. Expand one to see its matching hands and open them in the replayer, even when the scenario cannot be created from the editor.
+- **Forced all-in blinds:** A forced blind that uses the player’s remaining stack is no longer treated as a voluntary shove in range comparisons.
+- **Replayer clipboard:** **Copy** in the Actions panel copies the hand’s action timeline as text.
 
 ## Playing poker on Linux
 
