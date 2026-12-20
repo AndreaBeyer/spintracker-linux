@@ -2,6 +2,7 @@
 
 pub mod actions;
 pub mod cards;
+pub(crate) mod concurrency;
 pub mod analytics;
 pub mod equity;
 pub mod equity_cache;

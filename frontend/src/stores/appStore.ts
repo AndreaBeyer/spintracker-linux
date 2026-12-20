@@ -92,13 +92,13 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   loadDashboardStats: async () => {
-    const { heroName, buyIn } = useFilterStore.getState()
+    const { heroName, buyIn, simultaneousTables } = useFilterStore.getState()
     const request = ++dashboardRequest
     if (!heroName) return set({ dashboardStats: null })
 
     const { dateFrom, dateTo } = currentDateRange()
     try {
-      const result = await ipcService.getDashboardStats(heroName, dateFrom, dateTo, buyInParam(buyIn))
+      const result = await ipcService.getDashboardStats(heroName, dateFrom, dateTo, buyInParam(buyIn), simultaneousTables)
       if (request === dashboardRequest && result.success) {
         const stats = result.data ?? {}
         set({
@@ -116,12 +116,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   loadSessions: async (limit = SESSION_LIMIT) => {
-    const { heroName, buyIn } = useFilterStore.getState()
+    const { heroName, buyIn, simultaneousTables } = useFilterStore.getState()
     const request = ++sessionsRequest
     if (!heroName) return set({ sessions: [] })
 
     try {
-      const result = await ipcService.getSessionHistory(limit, heroName, null, null, buyInParam(buyIn))
+      const result = await ipcService.getSessionHistory(limit, heroName, null, null, buyInParam(buyIn), simultaneousTables)
       if (request === sessionsRequest && result.success) set({ sessions: result.data })
     } catch (err) {
       logError('Failed to load sessions:', err)

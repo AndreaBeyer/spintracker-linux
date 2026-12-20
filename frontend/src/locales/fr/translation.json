@@ -378,6 +378,10 @@
     "period": "Période"
   },
   "dashboard": {
+    "simultaneous_tables": "Tables simultanées",
+    "all_tables": "Toutes",
+    "six_plus": "6+",
+    "tables_hint": "Nombre maximal de tables actives pendant chaque Spin, sa propre table comprise. La durée est estimée à partir de la première et de la dernière main avant filtrage par période ou buy-in. Les Spins de durée inconnue apparaissent uniquement dans « Toutes ».",
     "title": "Tableau de bord",
     "subtitle": "Vue d'ensemble de vos performances",
     "total_profit": "Profit Total",

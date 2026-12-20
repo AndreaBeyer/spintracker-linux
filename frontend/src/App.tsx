@@ -29,7 +29,7 @@ export default function App() {
   const listenAutoImport = useAutoImportStore((s) => s.listen)
   const { pathname } = useLocation()
 
-  const { heroName, dateRange, customDateFrom, customDateTo, buyIn, selectedSession, hasHydrated } = useFilterStore()
+  const { heroName, dateRange, customDateFrom, customDateTo, buyIn, simultaneousTables, selectedSession, hasHydrated } = useFilterStore()
 
   useEffect(() => {
     void initialize()
@@ -47,7 +47,7 @@ export default function App() {
   // Any change to the global filters reloads the shared dashboard data.
   useEffect(() => {
     if (hasHydrated && isInitialized) void refreshAll()
-  }, [heroName, dateRange, customDateFrom, customDateTo, buyIn, selectedSession, hasHydrated, isInitialized, refreshAll])
+  }, [heroName, dateRange, customDateFrom, customDateTo, buyIn, simultaneousTables, selectedSession, hasHydrated, isInitialized, refreshAll])
 
   return (
     <>

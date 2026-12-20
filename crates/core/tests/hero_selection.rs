@@ -48,3 +48,41 @@ fn selected_heroes_share_filters_but_not_tournament_ids_across_rooms() {
     let single = StatsQuery { hero_name: Some(names[0].into()), ..Default::default() };
     assert_eq!(stats::dashboard_stats(&conn, &single).unwrap()["total_tournaments"], 1);
 }
+
+#[test]
+fn table_peaks_include_hidden_spins_and_exclude_unknown_durations() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = Database::open(dir.path().join("tables.db")).unwrap();
+    let conn = db.conn().unwrap();
+    conn.execute("INSERT INTO players (name, room) VALUES ('Hero', 'Winamax')", []).unwrap();
+    for (game, minute, stake) in [("a", 0, 1), ("a", 5, 1), ("b", 1, 2), ("b", 2, 2), ("c", 6, 1)] {
+        let id = format!("hand{minute}");
+        conn.execute(
+            "INSERT INTO hands (id, game_id, room, date_time, buy_in, prize_pool, multiplier, position, player_count)
+             VALUES (?1, ?2, 'Winamax', ?3, ?4, 2, 2, 1, 2)",
+            params![id, game, format!("2026-03-01 10:0{minute}:00"), stake],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO player_hands (hand_id, player_name, position, net_profit, net_won_adjusted)
+             VALUES (?1, 'Hero', 'BB', 100, 10)",
+            [&id],
+        ).unwrap();
+    }
+    let mut q = StatsQuery { hero_name: Some("Hero".into()), ..Default::default() };
+    assert_eq!(stats::dashboard_stats(&conn, &q).unwrap()["total_tournaments"], 3);
+    q.simultaneous_tables = Some(1);
+    assert_eq!(stats::dashboard_stats(&conn, &q).unwrap()["total_tournaments"], 0);
+    q.simultaneous_tables = Some(2);
+    q.buy_in = Some(1.0);
+    assert_eq!(stats::dashboard_stats(&conn, &q).unwrap()["total_hands"], 2);
+    q.date_from = Some("2026-03-01 10:04:00".into());
+    assert_eq!(stats::dashboard_stats(&conn, &q).unwrap()["total_hands"], 1);
+    assert_eq!(stats::multiplier_stats(&conn, &q).unwrap()[0].total_count, 1);
+    let chart = ChartQuery {
+        hero_name: q.hero_name,
+        simultaneous_tables: q.simultaneous_tables,
+        date_from: q.date_from,
+        ..Default::default()
+    };
+    assert_eq!(stats::winrate_chart(&conn, &chart).unwrap().len(), 1);
+}

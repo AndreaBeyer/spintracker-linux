@@ -63,6 +63,7 @@ function toPoints(raw: Json): ChartPoint[] {
 export default function WinrateChart() {
   const { t } = useTranslation()
   const heroName = useFilterStore((s) => s.heroName)
+  const simultaneousTables = useFilterStore((s) => s.simultaneousTables)
   const buyIn = useFilterStore((s) => s.buyIn)
   const dateRange = useFilterStore((s) => s.dateRange)
   const customDateFrom = useFilterStore((s) => s.customDateFrom)
@@ -111,7 +112,7 @@ export default function WinrateChart() {
       try {
         const { dateFrom, dateTo } = currentDateRange()
         const result = await ipcService.getWinrateChartData({
-          dateFrom, dateTo, heroName, buyIn: buyInParam(buyIn), position: position === 'all' ? null : position,
+          dateFrom, dateTo, heroName, simultaneousTables, buyIn: buyInParam(buyIn), position: position === 'all' ? null : position,
         })
         if (!cancelled) setData(result?.success && result.data ? toPoints(result.data) : [])
       } catch (error) {
@@ -125,7 +126,7 @@ export default function WinrateChart() {
     return () => {
       cancelled = true
     }
-  }, [heroName, buyIn, dateRange, customDateFrom, customDateTo, selectedSession, lastUpdate, position])
+  }, [simultaneousTables, heroName, buyIn, dateRange, customDateFrom, customDateTo, selectedSession, lastUpdate, position])
 
   const option = useMemo((): echarts.EChartsOption => {
     const keys: LineKey[] = chartMode === 'chips' ? CHIP_LINES : EURO_LINES

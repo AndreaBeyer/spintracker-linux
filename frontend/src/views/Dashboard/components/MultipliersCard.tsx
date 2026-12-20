@@ -33,6 +33,7 @@ export default function MultipliersCard() {
   const heroName = useFilterStore((s) => s.heroName)
   const dateRange = useFilterStore((s) => s.dateRange)
   const selectedSession = useFilterStore((s) => s.selectedSession)
+  const simultaneousTables = useFilterStore((s) => s.simultaneousTables)
   const buyIn = useFilterStore((s) => s.buyIn)
   const customDateFrom = useFilterStore((s) => s.customDateFrom)
   const customDateTo = useFilterStore((s) => s.customDateTo)
@@ -51,7 +52,7 @@ export default function MultipliersCard() {
     const timer = setTimeout(async () => {
       try {
         const { dateFrom, dateTo } = currentDateRange()
-        const res = await ipcService.getMultiplierStats({ heroName, dateFrom, dateTo, buyIn: buyInParam(buyIn) })
+        const res = await ipcService.getMultiplierStats({ heroName, dateFrom, dateTo, simultaneousTables, buyIn: buyInParam(buyIn) })
         if (!cancelled && res.success) setStats(res.data ?? [])
       } catch (error) {
         logError('Failed to fetch multiplier stats:', error)
@@ -63,7 +64,7 @@ export default function MultipliersCard() {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [heroName, dateRange, selectedSession, customDateFrom, customDateTo, buyIn])
+  }, [simultaneousTables, heroName, dateRange, selectedSession, customDateFrom, customDateTo, buyIn])
 
   const totalGames = stats.reduce((sum, s) => sum + s.totalCount, 0)
   const totalWins = stats.reduce((sum, s) => sum + s.winCount, 0)

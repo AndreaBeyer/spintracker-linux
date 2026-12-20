@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::hands_query::hero_join;
+use crate::engines::concurrency::{table_buckets, SIX_OR_MORE};
 use crate::Result;
 
 /// The hero: the name given, or the player with the most hands whose cards are known.
@@ -47,6 +48,7 @@ pub struct StatsQuery {
     pub date_from: Option<String>,
     pub date_to: Option<String>,
     pub buy_in: Option<f64>,
+    pub simultaneous_tables: Option<usize>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -56,6 +58,7 @@ pub struct ChartQuery {
     pub date_from: Option<String>,
     pub date_to: Option<String>,
     pub buy_in: Option<f64>,
+    pub simultaneous_tables: Option<usize>,
     /// "HU_SB", "3W_BTN"...: table size and seat.
     pub position: Option<String>,
 }
@@ -346,9 +349,41 @@ fn parse_date_time(raw: &str) -> Option<NaiveDateTime> {
         .or_else(|| NaiveDate::parse_from_str(cleaned, "%Y-%m-%d").ok().and_then(|d| d.and_hms_opt(0, 0, 0)))
 }
 
+/// Build the interval set independently of the visible dates, stakes and seats.
+fn filter_tables(conn: &Connection, hero: Option<&str>, bucket: Option<usize>, target: &mut Scope) -> Result<()> {
+    let Some(bucket @ 1..=SIX_OR_MORE) = bucket else { return Ok(()) };
+    let history = scope(hero, None, None, None, false, &["TRIM(h.game_id) != ''"]);
+    let mut stmt = conn.prepare(&format!(
+        "SELECT COALESCE(h.room, ''), h.game_id, MIN(h.date_time), MAX(h.date_time)
+         FROM {} {} {} GROUP BY COALESCE(h.room, ''), h.game_id",
+        history.hands, history.join, history.where_clause
+    ))?;
+    let mut rows = stmt.query(&history.params()[..])?;
+    let mut keys = Vec::new();
+    let mut intervals = Vec::new();
+    let timestamp = |raw: Option<String>| raw.filter(|v| v.contains(':')).and_then(|v| parse_date_time(&v));
+    while let Some(row) = rows.next()? {
+        if let (Some(start), Some(end)) = (timestamp(row.get(2)?), timestamp(row.get(3)?)) {
+            keys.push((row.get::<_, String>(0)?, row.get::<_, String>(1)?));
+            intervals.push((start, end));
+        }
+    }
+    let selected: Vec<_> = keys.into_iter().zip(table_buckets(&intervals))
+        .filter_map(|(key, peak)| (peak == bucket).then_some(key))
+        .collect();
+    // One bound parameter avoids SQLite's variable limit on large histories.
+    target.where_clause.push_str(
+        " AND (COALESCE(h.room, ''), h.game_id) IN
+         (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(@games))",
+    );
+    target.binds.push(("@games", SqlValue::Text(serde_json::to_string(&selected)?)));
+    Ok(())
+}
+
 fn sessions(conn: &Connection, q: &StatsQuery) -> Result<Vec<Session>> {
     let hero = resolve_hero(conn, q.hero_name.as_deref())?;
-    let scope = scope(hero.as_deref(), non_empty(&q.date_from), non_empty(&q.date_to), q.buy_in, false, &[]);
+    let mut scope = scope(hero.as_deref(), non_empty(&q.date_from), non_empty(&q.date_to), q.buy_in, false, &[]);
+    filter_tables(conn, hero.as_deref(), q.simultaneous_tables, &mut scope)?;
 
     let sql = format!(
         "SELECT h.date_time, h.room, h.game_id, h.buy_in, h.prize_pool, ph.net_profit, h.player_count, h.multiplier, h.position
@@ -502,7 +537,8 @@ struct EvGroup {
 
 pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
     let hero = resolve_hero(conn, q.hero_name.as_deref())?;
-    let scope = scope(hero.as_deref(), non_empty(&q.date_from), non_empty(&q.date_to), q.buy_in, false, &[]);
+    let mut scope = scope(hero.as_deref(), non_empty(&q.date_from), non_empty(&q.date_to), q.buy_in, false, &[]);
+    filter_tables(conn, hero.as_deref(), q.simultaneous_tables, &mut scope)?;
 
     // One pass over the hero's hands feeds every figure: each extra query would read the whole
     // history again (several seconds on a large one). The blinds' investments are read only for the
@@ -780,6 +816,7 @@ pub fn winrate_chart(conn: &Connection, q: &ChartQuery) -> Result<Vec<Value>> {
         }
     }
     let mut scope = scope(hero.as_deref(), non_empty(&q.date_from), non_empty(&q.date_to), q.buy_in, true, &extra);
+    filter_tables(conn, hero.as_deref(), q.simultaneous_tables, &mut scope)?;
     if let Some(seat) = seat {
         scope.binds.push(("@pos", SqlValue::Text(seat)));
     }
@@ -907,7 +944,8 @@ pub struct MultiplierStats {
 
 pub fn multiplier_stats(conn: &Connection, q: &StatsQuery) -> Result<Vec<MultiplierStats>> {
     let hero = resolve_hero(conn, q.hero_name.as_deref())?;
-    let scope = scope(hero.as_deref(), non_empty(&q.date_from), non_empty(&q.date_to), q.buy_in, true, &[]);
+    let mut scope = scope(hero.as_deref(), non_empty(&q.date_from), non_empty(&q.date_to), q.buy_in, true, &[]);
+    filter_tables(conn, hero.as_deref(), q.simultaneous_tables, &mut scope)?;
 
     let mut stmt = conn.prepare(&format!(
         "SELECT multiplier, COUNT(*) as total, SUM(CASE WHEN is_won THEN 1 ELSE 0 END) as wins

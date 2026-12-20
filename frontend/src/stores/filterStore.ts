@@ -17,6 +17,8 @@ interface FilterState {
   customDateFrom: string | null
   customDateTo: string | null
   selectedSession: SessionFilter | null
+  simultaneousTables: number | null
+  setSimultaneousTables: (tables: number | null) => void
   buyIn: string | number
   position: string
   result: string
@@ -108,6 +110,7 @@ export const useFilterStore = create<FilterState>()(
       customDateTo: null,
       selectedSession: null,
       buyIn: 'all',
+      simultaneousTables: null,
       position: 'all',
       result: 'all',
       hasHydrated: false,
@@ -124,6 +127,7 @@ export const useFilterStore = create<FilterState>()(
         set({ dateRange: 'custom', customDateFrom, customDateTo, selectedSession: null }),
       setSelectedSession: (session) =>
         set(session === null ? { dateRange: 'all', selectedSession: null } : { dateRange: 'session', selectedSession: session }),
+      setSimultaneousTables: (simultaneousTables) => set({ simultaneousTables }),
       setBuyIn: (buyIn) => set({ buyIn }),
       setFilters: (updates) => set(updates),
       resetFilters: () =>
@@ -133,6 +137,7 @@ export const useFilterStore = create<FilterState>()(
           customDateTo: null,
           selectedSession: null,
           buyIn: 'all',
+          simultaneousTables: null,
           position: 'all',
           result: 'all',
         }),

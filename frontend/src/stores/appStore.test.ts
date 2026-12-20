@@ -33,6 +33,17 @@ describe('appStore refresh', () => {
     getSessionHistory.mockResolvedValue({ success: true, data: [] })
   })
 
+  it('applies the table bucket to dashboard and session requests until reset', async () => {
+    const filters = useFilterStore.getState()
+    expect(filters.simultaneousTables).toBeNull()
+    filters.setSimultaneousTables(6)
+    await useAppStore.getState().refreshAll()
+    expect(getDashboardStats.mock.calls[0].at(-1)).toBe(6)
+    expect(getSessionHistory.mock.calls[0].at(-1)).toBe(6)
+    filters.resetFilters()
+    expect(useFilterStore.getState().simultaneousTables).toBeNull()
+  })
+
   it('clears combined results when the last hero is deselected during a refresh', async () => {
     const stale = deferred<{ success: boolean; data: { total_hands: number } }>()
     getDashboardStats.mockReturnValueOnce(stale.promise)

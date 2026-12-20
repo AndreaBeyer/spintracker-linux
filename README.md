@@ -47,6 +47,8 @@ In the **Hero** menu, select your player names across rooms to see their combine
 
 The dashboard divides net profit (actual ROI) and EV profit (theoretical ROI) by total buy-ins including fees for the selected tournaments. Each Spin counts once, even across mixed stakes. Both figures use the observed prize pools and are unavailable when prizes or entry costs are missing.
 
+The Simultaneous tables filter groups Spins by peak active tables (including their own) across the selected heroes before date and buy-in filters. Each Spin runs from its first recorded hand up to, but excluding, its last. Spins without two distinct usable timestamps appear only under All. The 6+ group includes every peak of six or more.
+
 The dashboard shows average spins, net profit and EV profit per day played and per hour of session time for the selected filters. Concurrent tables count once toward play time. Gaps longer than two hours separate sessions.
 
 The euro chart compares cumulative net profit and EV profit by date or tournament across all positions. The position filter applies only to the chips chart. Click either legend entry to hide or show its line.

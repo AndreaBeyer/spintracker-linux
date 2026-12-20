@@ -809,6 +809,7 @@ fn stats_query_from_query(query: &HashMap<String, String>) -> StatsQuery {
         hero_name: q(query, "heroName"),
         date_from: q(query, "dateFrom"),
         date_to: q(query, "dateTo"),
+        simultaneous_tables: query.get("simultaneousTables").and_then(|v| v.parse().ok()),
         buy_in: query.get("buyIn").and_then(|v| v.parse().ok()),
     }
 }
@@ -818,6 +819,7 @@ fn chart_query_from_query(query: &HashMap<String, String>) -> ChartQuery {
         hero_name: q(query, "heroName"),
         date_from: q(query, "dateFrom"),
         date_to: q(query, "dateTo"),
+        simultaneous_tables: query.get("simultaneousTables").and_then(|v| v.parse().ok()),
         buy_in: query.get("buyIn").and_then(|v| v.parse().ok()),
         position: q(query, "position"),
     }
