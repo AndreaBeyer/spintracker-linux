@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chartPosition, perTournament, type ChartPoint } from './chartPoints'
+import { chartPosition, chartView, perTournament, type ChartPoint } from './chartPoints'
 
 /** A cumulative point where every line holds the same value, enough to follow the sums. */
 const point = (tournament: number, cumulative: number, label = `t${tournament}`): ChartPoint => ({
@@ -45,4 +45,18 @@ it('uses all positions for euros and keeps the selected seat for chips', () => {
   expect(chartPosition('euro', 'HU_BB')).toBe('all')
   expect(chartPosition('chips', 'HU_BB')).toBe('HU_BB')
   expect(chartPosition('chips', 'all')).toBe('all')
+})
+
+it('numbers filtered hands with identical timestamps and preserves every cumulative result', () => {
+  const data = [point(1, 12.5, '09:00'), point(2, -7, '09:00'), point(1, 4.25, '09:01')]
+  const hands = chartView(data, 'hands')
+  expect(hands.categories).toEqual(['1', '2', '3'])
+  expect(hands.points.map((p) => p.netExpected)).toEqual([12.5, -7, 4.25])
+  expect(chartView(data.slice(1), 'hands').categories).toEqual(['1', '2'])
+  for (const axis of ['hands', 'date', 'tournaments'] as const) {
+    const { points } = chartView(data, axis)
+    expect(points[points.length - 1]).toMatchObject({
+      chipsWon: 4.25, netExpected: 4.25, wonWithShowdown: 4.25, wonWithoutShowdown: 4.25,
+    })
+  }
 })

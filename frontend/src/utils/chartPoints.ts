@@ -46,3 +46,16 @@ export function perTournament(points: ChartPoint[]): ChartPoint[] {
       return { ...result, ...running }
     })
 }
+
+export type ChartXAxis = 'hands' | 'date' | 'tournaments'
+
+export function chartView(data: ChartPoint[], axis: ChartXAxis) {
+  // The backend already returns cumulative results in filtered hand order.
+  const points = axis === 'tournaments' ? perTournament(data) : data
+  const categories = points.map((point, index) => {
+    if (axis === 'hands') return String(index + 1)
+    if (axis === 'tournaments') return String(point.tournament)
+    return point.label
+  })
+  return { points, categories }
+}

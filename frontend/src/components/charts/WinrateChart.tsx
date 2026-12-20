@@ -8,7 +8,7 @@ import { ipcService, type Json } from '@/services/ipcService'
 import { useAppStore } from '@/stores/appStore'
 import { useChartPrefsStore } from '@/stores/chartPrefsStore'
 import { buyInParam, currentDateRange, useFilterStore } from '@/stores/filterStore'
-import { chartPosition, perTournament, type ChartMode, type ChartLineKey, type ChartPoint } from '@/utils/chartPoints'
+import { chartPosition, chartView, type ChartMode, type ChartLineKey, type ChartPoint } from '@/utils/chartPoints'
 import { logError } from '@/utils/log'
 import LoadingOverlay from '@/components/ui/LoadingOverlay'
 import ChartSettingsMenu from './ChartSettingsMenu'
@@ -82,8 +82,8 @@ export default function WinrateChart() {
   const position = chartPosition(chartMode, chipPosition)
   const [isLoading, setIsLoading] = useState(true)
   const [data, setData] = useState<ChartPoint[]>([])
-  const xAxis = useChartPrefsStore((s) => s.xAxis)
-  const shown = useMemo(() => (xAxis === 'tournaments' ? perTournament(data) : data), [data, xAxis])
+  const xAxis = useChartPrefsStore((s) => chartMode === 'chips' ? s.chipAxis : s.xAxis)
+  const { points: shown, categories } = useMemo(() => chartView(data, xAxis), [data, xAxis])
   const [visible, setVisible] = useState<Record<LineKey, boolean>>({
     chipsWon: true, netExpected: true, wonWithShowdown: true, wonWithoutShowdown: true, euroProfit: true, euroEvProfit: true,
   })
@@ -163,9 +163,12 @@ export default function WinrateChart() {
           const items = Array.isArray(params) ? params : [params]
           const first = items[0] as unknown as { axisValueLabel: string; dataIndex: number }
           const hovered = shown[first.dataIndex]
-          const header = xAxis === 'tournaments' && hovered
-            ? t('charts.axis.tournament_point', { number: hovered.tournament, date: hovered.label })
-            : first.axisValueLabel
+          let header = first.axisValueLabel
+          if (hovered && xAxis === 'hands') {
+            header = t('charts.axis.hand_point', { number: first.dataIndex + 1, date: hovered.label })
+          } else if (hovered && xAxis === 'tournaments') {
+            header = t('charts.axis.tournament_point', { number: hovered.tournament, date: hovered.label })
+          }
           let html = `<div class="font-mono text-xs text-gray-300 mb-1">${header}</div>`
           for (const item of items) {
             const value = Number(item.value)
@@ -194,7 +197,7 @@ export default function WinrateChart() {
       grid: { top: 30, right: 10, bottom: 20, left: 50, containLabel: true },
       xAxis: {
         type: 'category',
-        data: shown.map((d) => (xAxis === 'tournaments' ? String(d.tournament) : d.label)),
+        data: categories,
         boundaryGap: false,
         axisLine: { lineStyle: { color: '#3a4150' } },
         axisLabel: { color: '#a7aab3', showMaxLabel: true },
@@ -209,7 +212,7 @@ export default function WinrateChart() {
       },
       series,
     }
-  }, [chartMode, shown, labels, visible, xAxis, t])
+  }, [chartMode, shown, categories, labels, visible, xAxis, t])
 
   const hasData = !isLoading && data.length > 0
   useBrushChart(containerRef, hasData, option)
@@ -340,7 +343,7 @@ export default function WinrateChart() {
         )}
       </div>
       <div className="flex justify-end mt-2">
-        <ChartSettingsMenu />
+        <ChartSettingsMenu mode={chartMode} />
       </div>
     </div>
   )

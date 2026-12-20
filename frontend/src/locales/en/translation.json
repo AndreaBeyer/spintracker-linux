@@ -711,6 +711,10 @@
       "title": "Horizontal axis",
       "date": "Date",
       "tournaments": "Tournaments",
+      "by_hands": "By hand",
+      "by_tournaments": "By tournament",
+      "by_date": "By date",
+      "hand_point": "Hand #{{number}} · {{date}}",
       "tournament_point": "Tournament #{{number}} · {{date}}"
     },
     "positions": {

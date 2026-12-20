@@ -60,6 +60,7 @@ This comparison covers [SpinTracker for Linux 1.6.5](https://github.com/AndreaBe
 - **Simultaneous tables:** The themed **TABLE** menu filters Spins by the peak number of tables active at once, from **1** to **6+**. Spins with unknown duration appear only under **All**.
 - **ROI and EV:** Compare actual ROI and EV-adjusted ROI in one card. The dashboard also shows theoretical net EV per Spin as a separate figure. The ROI, daily and hourly cards use vertical dividers to separate their figures.
 - **Daily and hourly averages:** Review Spins, net profit and EV profit per day played and per hour.
+- **Chips chart:** Follow cumulative chip results and EV by hand, tournament or date. The chart defaults to numbered hands unless you saved another view.
 - **Euro chart:** Compare cumulative net profit and EV by date or tournament, across all positions. The position filter only affects the chips chart.
 - **Sessions and dates:** Scroll through the ten latest sessions. The period menu starts with **All**, includes **Yesterday** and uses whole days in local time.
 - **Multipliers:** Click a multiplier to open the corresponding Spins in **History**, keeping the active accounts, period, buy-in and table-count filters.

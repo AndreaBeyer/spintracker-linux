@@ -711,6 +711,10 @@
       "title": "Axe horizontal",
       "date": "Date",
       "tournaments": "Tournois",
+      "by_hands": "Par main",
+      "by_tournaments": "Par tournoi",
+      "by_date": "Par date",
+      "hand_point": "Main n°{{number}} · {{date}}",
       "tournament_point": "Tournoi n°{{number}} · {{date}}"
     },
     "positions": {
