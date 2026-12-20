@@ -354,6 +354,20 @@
       "hero": "Vous"
     }
   },
+  "cleanBetclic": {
+    "title": "Nettoyer les ZIP Betclic",
+    "save": "Enregistrer le ZIP Betclic nettoyé",
+    "working": "Nettoyage des ZIP Betclic…",
+    "created": "ZIP Betclic créé",
+    "kept": "Mains conservées",
+    "removed": "Doublons retirés",
+    "review": "Cas à vérifier",
+    "conflicts": "Versions en conflit aux positions {{positions}} du fichier créé. La version qui complète clairement l’autre est prioritaire. Sinon, la première est conservée.",
+    "invalid": "Identifiants absents ou illisibles aux positions {{positions}} du fichier créé. Chaque occurrence a été conservée séparément.",
+    "watched": "Choisissez un dossier hors de l’import automatique Betclic pour éviter d’importer le nouveau ZIP.",
+    "exists": "Ce fichier existe déjà. Choisissez un autre nom. Aucun fichier n’a été écrasé.",
+    "failed": "Impossible de créer le ZIP. Vérifiez les archives Betclic, leur taille et le dossier de destination."
+  },
   "header": {
     "search_placeholder": "Rechercher une main, joueur...",
     "select_hero": "Sélectionner...",

@@ -253,6 +253,20 @@ pub fn set(app: &AppHandle, enabled: bool, folders: Vec<WatchedFolder>) -> Value
     json!({ "success": true })
 }
 
+/// Saving inside a watched folder would cause an unrelated database import.
+pub fn watches_betclic_destination(app: &AppHandle, parent: &Path) -> std::io::Result<bool> {
+    let parent = parent.canonicalize()?;
+    for settings in load_config(app).databases.values().filter(|settings| settings.enabled) {
+        for folder in settings.folders.iter().filter(|folder| folder.room == "Betclic") {
+            let path = Path::new(&folder.path);
+            if path.is_dir() && parent.starts_with(path.canonicalize()?) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
 fn is_zip(path: &Path) -> bool {
     path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
 }

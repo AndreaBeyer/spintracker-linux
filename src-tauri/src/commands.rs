@@ -54,6 +54,21 @@ pub async fn import_hand_history(app: AppHandle, window: WebviewWindow) -> Value
 }
 
 #[tauri::command]
+pub async fn clean_betclic_zips(app: AppHandle, window: WebviewWindow, title: String, save_title: String) -> Value {
+    if let Some(denied) = main_window_only(&window) {
+        return denied;
+    }
+    tauri::async_runtime::spawn_blocking(move || import::clean_betclic_zips(app, title, save_title))
+        .await
+        .map_err(|err| err.to_string())
+        .and_then(|result| result)
+        .unwrap_or_else(|err| {
+            log::error!("[betclic] ZIP cleanup failed: {err}");
+            json!({ "error": "failed" })
+        })
+}
+
+#[tauri::command]
 pub async fn export_data(app: AppHandle, window: WebviewWindow, dialog_title: String, filter: export::ExportFilter) -> Value {
     if let Some(denied) = main_window_only(&window) {
         return denied;

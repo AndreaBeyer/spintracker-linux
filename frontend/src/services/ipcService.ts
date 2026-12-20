@@ -49,6 +49,17 @@ export interface BackfillProgress {
   total: number
 }
 
+export interface CleanZipReport {
+  success: true
+  path: string
+  kept: number
+  removed: number
+  conflicts: number[]
+  invalidIds: number[]
+}
+
+type CleanZipResult = CleanZipReport | { cancelled: true } | { error: 'watched' | 'exists' | 'failed' }
+
 export interface HandsImported {
   imported: number
   files: number
@@ -197,6 +208,7 @@ export const ipcService = {
 
   // Maintenance
   deleteAllHands: () => command<ApiResult>('delete_all_hands'),
+  cleanBetclicZips: (title: string, saveTitle: string) => command<CleanZipResult>('clean_betclic_zips', { title, saveTitle }),
   importHandHistory: () => command<ApiResult>('import_hand_history'),
   getAutoImport: () => command<ApiResult>('auto_import_get'),
   setAutoImport: (enabled: boolean, folders: AutoImportFolder[]) => command<ApiResult>('auto_import_set', { enabled, folders }),

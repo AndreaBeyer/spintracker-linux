@@ -154,46 +154,13 @@ impl Importer {
         Ok(results)
     }
 
-    /// Read entries in memory so archive paths never reach the filesystem.
     pub(super) fn import_betclic_entries(&self, path: &Path) -> Result<usize> {
-        use std::io::Read;
-        const MAX_BYTES: u64 = 256 * 1024 * 1024;
-        const MAX_ENTRIES: usize = 4096;
-
-        let file = std::fs::File::open(path)?;
-        if file.metadata()?.len() > MAX_BYTES {
-            return Err(Error::Message("Betclic ZIP exceeds 256 MiB".into()));
-        }
-        let zip_error = |err: zip::result::ZipError| Error::Message(format!("Invalid Betclic ZIP: {err}"));
-        let mut archive = zip::ZipArchive::new(file).map_err(zip_error)?;
-        if archive.len() > MAX_ENTRIES {
-            return Err(Error::Message("Too many entries in Betclic ZIP".into()));
-        }
-        let mut remaining = MAX_BYTES;
         let mut imported = 0;
-        let mut found = false;
         let mut cache = SummaryCache::default();
-        for index in 0..archive.len() {
-            let entry = archive.by_index(index).map_err(zip_error)?;
-            let Some(name) = entry.enclosed_name() else { continue };
-            if !entry.is_file() || !name.extension().is_some_and(|ext| {
-                ext.eq_ignore_ascii_case("txt") || ext.eq_ignore_ascii_case("xml")
-            }) {
-                continue;
-            }
-            let mut bytes = Vec::new();
-            entry.take(remaining + 1).read_to_end(&mut bytes)?;
-            remaining = remaining.checked_sub(bytes.len() as u64)
-                .ok_or_else(|| Error::Message("Expanded Betclic ZIP exceeds 256 MiB".into()))?;
-            let text = decode_history(&bytes);
-            if get_parser(&sniff(&text)).is_some_and(|parser| parser.room_name() == "Betclic") {
-                found = true;
-                imported += self.import_text(path, text, &AtomicBool::new(false), &mut |_| {}, Some(&mut cache))?.imported;
-            }
-        }
-        if !found {
-            return Err(Error::Message("No Betclic hand history in ZIP".into()));
-        }
+        super::betclic_zip::visit_entries(path, |text| {
+            imported += self.import_text(path, text, &AtomicBool::new(false), &mut |_| {}, Some(&mut cache))?.imported;
+            Ok(())
+        })?;
         if imported > 0 {
             players::update_player_stats(&*self.db.conn()?)?;
         }
@@ -563,7 +530,7 @@ pub(super) fn read_text_file(path: &Path) -> Result<String> {
     Ok(decode_history(&std::fs::read(path)?))
 }
 
-fn decode_history(bytes: &[u8]) -> String {
+pub(super) fn decode_history(bytes: &[u8]) -> String {
     let utf16 = |rest: &[u8], big_endian: bool| -> String {
         let units: Vec<u16> = rest
             .chunks_exact(2)

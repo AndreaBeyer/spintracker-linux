@@ -24,6 +24,7 @@ This comparison covers [SpinTracker for Linux 1.6.4](https://github.com/AndreaBe
 ### Import and accounts
 
 - **Recursive auto-import:** SpinTracker watches subfolders for Winamax and Unibet text histories and Betclic ZIP archives. You still export the Betclic archives yourself, but you don’t have to extract or import them manually.
+- **Clean Betclic ZIPs:** Use the archive icon beside Import to select overlapping exports and save a new ZIP outside watched folders. No database lookup or import is performed. The tool preserves hand text and deduplicates by Betclic Hand ID. A strict continuation wins over a shorter history, otherwise the first version wins. Conflicts and hands without readable IDs are reported. Unidentified hands are kept separately. Each input and the combined uncompressed output are limited to 256 MiB.
 - **Multiple Hero accounts:** Combine your own accounts across poker rooms, identify them by their room logos and keep your selection between launches.
 
 ### Dashboard and history

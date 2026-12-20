@@ -213,3 +213,40 @@ fn import_files(app: &AppHandle, backend: &Arc<Backend>, selected: &[PathBuf], t
         "errors": errors,
     })
 }
+
+/// The webview never supplies paths. Both selections come from native dialogs.
+pub fn clean_betclic_zips(app: AppHandle, title: String, save_title: String) -> Result<Value, String> {
+    use std::io::Write;
+
+    let Some(selection) = app.dialog().file().set_title(title).add_filter("ZIP", &["zip"]).blocking_pick_files() else {
+        return Ok(json!({ "cancelled": true }));
+    };
+    let paths = selection.into_iter()
+        .map(|file| file.into_path().map_err(|err| err.to_string()))
+        .collect::<Result<Vec<_>, _>>()?;
+    let Some(destination) = app.dialog().file().set_title(save_title)
+        .set_file_name("Betclic_HandsExport.zip").add_filter("ZIP", &["zip"]).blocking_save_file() else {
+        return Ok(json!({ "cancelled": true }));
+    };
+    let mut target = destination.into_path().map_err(|err| err.to_string())?;
+    if !target.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("zip")) {
+        target.as_mut_os_string().push(".zip");
+    }
+    let parent = target.parent().ok_or("Invalid output path")?;
+    if crate::autoimport::watches_betclic_destination(&app, parent).map_err(|err| err.to_string())? {
+        return Ok(json!({ "error": "watched" }));
+    }
+    let (bytes, report) = spintracker_core::services::betclic_zip::clean(&paths).map_err(|err| err.to_string())?;
+    // Atomic exclusive creation also protects aliases, symlinks and concurrent saves.
+    let mut file = match fs::File::create_new(&target) {
+        Ok(file) => file,
+        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => return Ok(json!({ "error": "exists" })),
+        Err(err) => return Err(err.to_string()),
+    };
+    file.write_all(&bytes).and_then(|_| file.sync_all()).map_err(|err| err.to_string())?;
+    Ok(json!({
+        "success": true, "path": target.to_string_lossy(),
+        "kept": report.kept, "removed": report.removed,
+        "conflicts": report.conflicts, "invalidIds": report.invalid_ids,
+    }))
+}

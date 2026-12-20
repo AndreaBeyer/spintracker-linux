@@ -354,6 +354,20 @@
       "hero": "You"
     }
   },
+  "cleanBetclic": {
+    "title": "Clean Betclic ZIPs",
+    "save": "Save the cleaned Betclic ZIP",
+    "working": "Cleaning Betclic ZIPs…",
+    "created": "Betclic ZIP created",
+    "kept": "Hands kept",
+    "removed": "Duplicates removed",
+    "review": "Cases to review",
+    "conflicts": "Conflicting versions at output hand numbers {{positions}}. A clear continuation takes priority. Otherwise the first version is kept.",
+    "invalid": "Missing or unreadable IDs at output hand numbers {{positions}}. Each occurrence was kept separately.",
+    "watched": "Choose a folder outside Betclic auto-import to avoid importing the new ZIP.",
+    "exists": "That file already exists. Choose a new name. No file was overwritten.",
+    "failed": "Could not create the ZIP. Check the Betclic archives, their size and the destination folder."
+  },
   "header": {
     "search_placeholder": "Search hand, player...",
     "select_hero": "Select...",
