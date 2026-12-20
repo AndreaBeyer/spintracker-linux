@@ -102,7 +102,7 @@ fn dashboard(q: StatsQuery) -> Value {
     // Depends on today's date.
     v.as_object_mut().unwrap().remove("sessions_this_month");
     // Added after the former backend: it has no counterpart in the golden files.
-    for added in ["unpriced_tournaments", "total_ev_profit", "luck_profit", "main_room", "averages"] {
+    for added in ["unpriced_tournaments", "total_ev_profit", "luck_profit", "main_room", "averages", "theoretical_groups"] {
         v.as_object_mut().unwrap().remove(added);
     }
     v
@@ -119,6 +119,19 @@ fn assert_dashboard(name: &str, q: StatsQuery) {
     if let Some(d) = diff(name, &expected, &actual) {
         panic!("{d}");
     }
+}
+
+#[test]
+fn theoretical_groups_count_spins_and_use_filtered_adjusted_chips() {
+    let q = StatsQuery { buy_in: Some(2.0), ..Default::default() };
+    let stats = stats::dashboard_stats(&database().conn().unwrap(), &q).unwrap();
+    let groups = stats["theoretical_groups"].as_array().unwrap();
+    assert!(!groups.is_empty());
+    assert!(groups.iter().all(|group| group["buy_in"] == 2.0));
+    let spins: u64 = groups.iter().map(|group| group["spins"].as_u64().unwrap()).sum();
+    let chips: f64 = groups.iter().map(|group| group["chips"].as_f64().unwrap()).sum();
+    assert_eq!(spins, stats["total_tournaments"]);
+    assert!((chips - stats["total_ev"].as_f64().unwrap()).abs() < 1e-6);
 }
 
 #[test]

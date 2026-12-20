@@ -53,6 +53,8 @@ fn get_routes_read_their_query_string() {
 
     let mut dashboard = b.handle("GET", "/db/dashboard-stats?heroName=jmenfouu", None).body;
     let mut expected = golden("dashboard_hero.json");
+    let groups = dashboard["data"].as_object_mut().unwrap().remove("theoretical_groups").unwrap();
+    assert!(groups.as_array().is_some_and(|groups| !groups.is_empty()));
     let averages = dashboard["data"].as_object_mut().unwrap().remove("averages").unwrap();
     for key in ["spins_per_day", "profit_per_day", "ev_profit_per_day", "spins_per_hour", "profit_per_hour", "ev_profit_per_hour"] {
         assert!(averages[key].is_number(), "missing dashboard average: {key}");

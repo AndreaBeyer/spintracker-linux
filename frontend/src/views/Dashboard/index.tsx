@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { TrendingUp, Zap } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
@@ -8,6 +9,7 @@ import { useAppStore } from '@/stores/appStore'
 import { useFilterStore } from '@/stores/filterStore'
 import { formatProfit } from '@/utils/formatters'
 import MultipliersCard from './components/MultipliersCard'
+import { theoreticalEv } from './theoreticalEv'
 import SessionList from './components/SessionList'
 
 interface CevRow {
@@ -78,6 +80,7 @@ export default function Dashboard() {
     },
   ]
 
+  const estimatedEv = useMemo(() => theoreticalEv(stats.theoretical_groups), [stats.theoretical_groups])
   const totalProfit = stats.total_profit || 0
   const evProfit = stats.total_ev_profit || 0
   const luckProfit = stats.luck_profit || 0
@@ -91,6 +94,21 @@ export default function Dashboard() {
           <h1 className="page-title">{t('dashboard.title')}</h1>
           <p className="page-subtitle">{t('dashboard.subtitle')}</p>
         </div>
+        <LoadingOverlay loading={isLoading} className="shrink-0">
+          <Card className="whitespace-nowrap">
+            <div title={t('dashboard.theoretical_ev_hint')}>
+              <div className="stat-label">{t('dashboard.theoretical_ev')}</div>
+              <div className="mt-1 flex items-baseline gap-2 text-sm text-gray-400">
+                {estimatedEv === null ? t('dashboard.theoretical_ev_unavailable') : (
+                  <>
+                    <span className="font-mono text-base font-semibold text-yellow-500">{formatProfit(estimatedEv)}</span>
+                    {t('dashboard.per_spin')}
+                  </>
+                )}
+              </div>
+            </div>
+          </Card>
+        </LoadingOverlay>
         <LoadingOverlay loading={isLoading}>
           <dl aria-label={t('dashboard.averages')} className="flex flex-wrap gap-y-2 sm:divide-x sm:divide-dark-200">
             {activityRows.map(({ label, spins, profit, expectedProfit }) => (

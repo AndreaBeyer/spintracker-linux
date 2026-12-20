@@ -494,6 +494,12 @@ struct PositionTotals {
     tournaments: std::collections::HashSet<(Room, String)>,
 }
 
+#[derive(Default)]
+struct EvGroup {
+    spins: usize,
+    chips: f64,
+}
+
 pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
     let hero = resolve_hero(conn, q.hero_name.as_deref())?;
     let scope = scope(hero.as_deref(), non_empty(&q.date_from), non_empty(&q.date_to), q.buy_in, false, &[]);
@@ -512,10 +518,10 @@ pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
                         WHEN hero_pos = 'BB' AND COALESCE(btn_investment, 0) <= COALESCE(ante, 0) AND COALESCE(sb_investment, 0) > (COALESCE(ante, 0) + CAST(REPLACE(SUBSTR(blinds, 1, INSTR(blinds, '/') - 1), ',', '.') AS REAL)) THEN 'vs_SB'
                         ELSE 'Other'
                     END
-                END AS situation
+                END AS situation, game_name
          FROM (
              SELECT h.date_time, h.room, h.game_id, h.buy_in, h.prize_pool, ph.net_profit, h.player_count, h.multiplier,
-                    h.position AS hand_position, ph.position AS hero_pos, ph.net_won_adjusted, h.ante, h.blinds,
+                    h.game_name, h.position AS hand_position, ph.position AS hero_pos, ph.net_won_adjusted, h.ante, h.blinds,
                     (h.player_count = 3 AND ph.position IN ('SB', 'BB')) AS is_blind,
                     CASE WHEN h.player_count = 3 AND ph.position IN ('SB', 'BB') THEN
                         (SELECT MAX(COALESCE(p2.investment, 0)) FROM player_hands p2 WHERE p2.hand_id = h.id AND +p2.position = 'BTN') END AS btn_investment,
@@ -532,6 +538,8 @@ pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
     let mut games: HashMap<(Room, Option<String>), TournamentFigures> = HashMap::new();
     let mut by_position: BTreeMap<(Option<String>, i32), PositionTotals> = BTreeMap::new();
     let mut blind_ev: BTreeMap<(String, String), f64> = BTreeMap::new();
+    let mut ev_groups = BTreeMap::<(String, String, u64), EvGroup>::new();
+    let mut complete_groups = true;
     let mut chip_ev_by_game: HashMap<(Room, Option<String>), f64> = HashMap::new();
     let mut session_hands = Vec::new();
     while let Some(r) = rows.next()? {
@@ -551,6 +559,15 @@ pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
         let lowest_player_count = player_count.unwrap_or(3);
         let room_kind = Room::from_name(room.as_deref().unwrap_or_default());
         let game_key = (room_kind, game_id.clone());
+        // Count each game once, while summing its adjusted chips across all selected hands.
+        let name: Option<String> = r.get(12)?;
+        let group_key = (room.clone().unwrap_or_default(), name.unwrap_or_default(), buy_in.to_bits());
+        let group = ev_groups.entry(group_key).or_default();
+        if !games.contains_key(&game_key) {
+            group.spins += 1;
+        }
+        group.chips += net_won_adjusted.unwrap_or_default();
+        complete_groups &= net_won_adjusted.is_some() && game_id.as_deref().is_some_and(|id| !id.is_empty());
         let tournament = games.entry(game_key.clone()).or_insert_with(|| TournamentFigures {
             room: room_kind,
             buy_in,
@@ -653,6 +670,12 @@ pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
     let total_tournaments: i64 = sessions.iter().map(|s| s.tournaments).sum();
     let avg_chips_ev = if total_tournaments > 0 { round_to(total_ev / total_tournaments as f64, 2) } else { 0.0 };
 
+    let theoretical_groups = complete_groups.then(|| {
+        ev_groups.into_iter().map(|((room, name, stake), group)| json!({
+            "room": room, "name": name, "buy_in": f64::from_bits(stake),
+            "spins": group.spins, "chips": group.chips,
+        })).collect::<Vec<_>>()
+    });
     let sessions_this_month = count_in_month_of(sessions.iter().map(|s| s.start), Utc::now().naive_utc());
 
     Ok(json!({
@@ -661,6 +684,7 @@ pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
         "tournaments_won": tournaments_won,
         "unpriced_tournaments": unpriced_tournaments,
         "total_profit": total_profit_euro,
+        "theoretical_groups": theoretical_groups,
         "total_ev_profit": round_to(total_ev_profit_euro, 2),
         "luck_profit": round_to(total_profit_euro - total_ev_profit_euro, 2),
         "main_room": main_room,
