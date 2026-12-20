@@ -640,6 +640,15 @@
   height: 34px;
 }
 
+.icon-button.copy-actions-button {
+  display: inline-flex;
+  width: auto;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+
 .control-button {
   width: 42px;
   height: 42px;

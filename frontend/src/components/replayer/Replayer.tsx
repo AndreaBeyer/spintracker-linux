@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChevronLeft, ChevronRight, FastForward, List, Pause, Play, Rewind, SkipBack, SkipForward, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Copy, FastForward, List, Pause, Play, Rewind, SkipBack, SkipForward, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import type { Json } from '@/services/ipcService'
@@ -8,6 +8,7 @@ import PokerTable from './PokerTable'
 import RangeCheckCard from './RangeCheckCard'
 import './replayer.css'
 import { withoutRoomIds } from '@/utils/playerName'
+import { copyActionText, formatActionTimeline } from './actionClipboard'
 
 const SPEEDS = [
   { label: '0.5x', value: 2000 },
@@ -38,7 +39,20 @@ export default function Replayer() {
   const { handData, currentIndex, isPlaying, nextStep, prevStep, play, stop } = store
 
   const actions: Json[] = handData?.actions ?? []
+  const copyableActions = actions.filter((action) => !(action.type === 'DealCards' && action.street === 'Preflop'))
   const realActions = actions.map((action, index) => ({ action, index })).filter((entry) => isRealAction(entry.action))
+
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle')
+  useEffect(() => setCopyState('idle'), [handData])
+  useEffect(() => {
+    if (copyState === 'idle') return
+    const reset = window.setTimeout(() => setCopyState('idle'), 2400)
+    return () => window.clearTimeout(reset)
+  }, [copyState])
+  const copyActions = async () => {
+    const text = formatActionTimeline(copyableActions)
+    if (text) setCopyState(await copyActionText(text) ? 'copied' : 'error')
+  }
 
   // `currentIndex` is the number of actions applied, so the last one played sits right before it.
   const lastPlayedIndex = currentIndex - 1
@@ -47,7 +61,7 @@ export default function Replayer() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === ' ') {
+      if (event.key === ' ' && !(event.target instanceof HTMLElement && event.target.closest('button, input, textarea, select, [contenteditable=true]'))) {
         event.preventDefault()
         const { isPlaying: playing, play: start, stop: pause } = useReplayerStore.getState()
         if (playing) pause()
@@ -128,9 +142,17 @@ export default function Replayer() {
                 <span className="eyebrow">{t('replayer.timeline')}</span>
                 <h2>{t('replayer.actions')}</h2>
               </div>
-              <button className="icon-button" onClick={() => setShowLogs(false)}><X size={17} /></button>
+              <div className="flex items-center gap-2">
+                <button type="button" className="icon-button copy-actions-button" onClick={() => void copyActions()} disabled={copyableActions.length === 0} title={t('replayer.copy_actions')}>
+                  <Copy size={15} aria-hidden="true" />
+                  <span>{copyState === 'copied' ? t('replayer.actions_copied') : t('replayer.copy')}</span>
+                </button>
+                <span role="status" className="sr-only">{copyState === 'copied' ? t('replayer.actions_copied') : ''}</span>
+                <button className="icon-button" onClick={() => setShowLogs(false)}><X size={17} /></button>
+              </div>
             </div>
 
+            {copyState === 'error' && <p className="px-4 py-2 text-sm text-profit-negative" role="alert">{t('replayer.copy_actions_failed')}</p>}
             <div className="action-list">
               {realActions.map(({ action, index }) => (
                 <button
