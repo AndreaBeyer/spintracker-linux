@@ -112,7 +112,11 @@ export default function Dashboard() {
             <Card>
               <dl className="flex gap-5 whitespace-nowrap">
                 {roiRows.map(({ label, hint, value, tone }) => (
-                  <div key={label} title={hint}>
+                  <div
+                    key={label}
+                    title={hint}
+                    className="relative first:after:absolute first:after:inset-y-1 first:after:-right-2.5 first:after:w-px first:after:bg-dark-200"
+                  >
                     <dt className="stat-label">{label}</dt>
                     <dd className={clsx(
                       'mt-1',
@@ -135,7 +139,7 @@ export default function Dashboard() {
                       {spins?.toLocaleString(undefined, { maximumFractionDigits: 1 }) ?? '—'}
                     </span>
                     <span className="text-gray-400">{t('dashboard.spins')}</span>
-                    <span aria-hidden="true" className="text-gray-600">·</span>
+                    <span aria-hidden="true" className="h-4 w-px shrink-0 self-center bg-dark-200" />
                     <span title={t('dashboard.net_profit')} className={clsx(
                       'whitespace-nowrap',
                       typeof profit !== 'number' ? 'text-gray-500' : profit >= 0 ? 'text-profit-positive' : 'text-profit-negative',
@@ -143,6 +147,7 @@ export default function Dashboard() {
                       <span className="text-xs">{t('dashboard.net_short')}</span>{' '}
                       <span className="font-mono text-base font-semibold">{formatProfit(profit)}</span>
                     </span>
+                    <span aria-hidden="true" className="h-4 w-px shrink-0 self-center bg-dark-200" />
                     <span className="whitespace-nowrap text-yellow-500" title={t('dashboard.ev_profit_hint')}>
                       <span className="text-xs">{t('dashboard.ev_short')}</span>{' '}
                       <span className="font-mono text-base font-semibold">{formatProfit(expectedProfit)}</span>
