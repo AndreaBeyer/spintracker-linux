@@ -102,7 +102,7 @@ fn dashboard(q: StatsQuery) -> Value {
     // Depends on today's date.
     v.as_object_mut().unwrap().remove("sessions_this_month");
     // Added after the former backend: it has no counterpart in the golden files.
-    for added in ["unpriced_tournaments", "total_ev_profit", "luck_profit", "main_room", "averages", "theoretical_groups", "total_buy_ins"] {
+    for added in ["unpriced_tournaments", "total_ev_profit", "luck_profit", "main_room", "averages", "theoretical_groups", "total_buy_ins", "chip_residuals"] {
         v.as_object_mut().unwrap().remove(added);
     }
     v
@@ -131,6 +131,7 @@ fn theoretical_groups_count_spins_and_use_filtered_adjusted_chips() {
     let spins: u64 = groups.iter().map(|group| group["spins"].as_u64().unwrap()).sum();
     let chips: f64 = groups.iter().map(|group| group["chips"].as_f64().unwrap()).sum();
     assert_eq!(spins, stats["total_tournaments"]);
+    assert_eq!(stats["chip_residuals"].as_array().unwrap().len() as u64, spins);
     assert_eq!(stats["total_buy_ins"], spins as f64 * 2.0);
     assert!((chips - stats["total_ev"].as_f64().unwrap()).abs() < 1e-6);
 }
@@ -472,8 +473,8 @@ fn dashboard_filters_profit_and_counts_each_buy_in_once() {
             rusqlite::params![hand, game, stake, format!("2026-01-{day:02} 12:00:00")],
         ).unwrap();
         conn.execute(
-            "INSERT INTO player_hands (hand_id, player_name, stack, cards, net_won_adjusted)
-             VALUES (?1, 'Hero', ?2, 'As Ks', 10), (?1, 'Opponent', ?2, '', -10)",
+            "INSERT INTO player_hands (hand_id, player_name, stack, cards, net_won_adjusted, net_profit)
+             VALUES (?1, 'Hero', ?2, 'As Ks', 10, 15), (?1, 'Opponent', ?2, '', -10, -15)",
             rusqlite::params![hand, stack],
         ).unwrap();
     }
@@ -483,6 +484,10 @@ fn dashboard_filters_profit_and_counts_each_buy_in_once() {
     assert_eq!(all["total_profit"], 7.0);
     q.buy_in = Some(1.0);
     let filtered = stats::dashboard_stats(&conn, &q).unwrap();
+    let residuals = filtered["chip_residuals"].as_array().unwrap();
+    assert_eq!(residuals.len(), 2);
+    assert!(residuals.contains(&serde_json::json!(10.0))); // Two hands in the same tournament.
+    assert!(residuals.contains(&serde_json::json!(5.0)));
     assert_eq!(filtered["total_buy_ins"], 2.0);
     assert_eq!(filtered["total_profit"], 2.0);
     assert_eq!(filtered["total_ev_profit"], -0.63);

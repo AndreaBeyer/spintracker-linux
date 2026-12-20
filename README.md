@@ -57,6 +57,8 @@ This comparison covers [SpinTracker for Linux 1.6.5](https://github.com/AndreaBe
 
 ### Dashboard and history
 
+- **cEV variance:** P10 and P90 estimate the middle 80% of simulated average chip results per tournament, including in the per-hand chart view. Each of 2,000 series samples as many tournaments as the filters select, with replacement. The simulation adds centred differences between actual and EV-adjusted chips to observed cEV. Incomplete samples or samples without variation show N/A. These estimates do not guarantee future results.
+
 - **Simultaneous tables:** The themed **TABLE** menu filters Spins by the peak number of tables active at once, from **1** to **6+**. Spins with unknown duration appear only under **All**.
 - **ROI and EV:** Compare actual ROI and EV-adjusted ROI in one card. The dashboard also shows theoretical net EV per Spin as a separate figure. The ROI, daily and hourly cards use vertical dividers to separate their figures.
 - **Daily and hourly averages:** Review Spins, net profit and EV profit per day played and per hour.

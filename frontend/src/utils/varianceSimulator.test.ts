@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  expectedMultiplier, expectedProfitPerSpin, MAX_SPINS, runSimulation, sampleCurve, stdDevPerSpin, tournamentCurve, validateInput, winRateFromChipEv, estimateRank, breakevenChipEv,
+  chipVariance, expectedMultiplier, expectedProfitPerSpin, MAX_SPINS, runSimulation, sampleCurve, stdDevPerSpin, tournamentCurve, validateInput, winRateFromChipEv, estimateRank, breakevenChipEv,
   breakevenChipEvForTable, placeProbabilities, prizeShares,
   type MultiplierWeight, type SimulationInput,
 } from './varianceSimulator'
@@ -220,5 +220,29 @@ describe('breakevenChipEv', () => {
     const average = 2.8
     const rate = winRateFromChipEv(breakevenChipEv(average))
     expect(rate * average - 1).toBeCloseTo(0, 10)
+  })
+})
+
+describe('chipVariance', () => {
+  it('resamples 157 tournaments per series around observed cEV regardless of bias or order', () => {
+    const residuals = Array.from({ length: 157 }, (_, i) => i % 2 ? 150 : -50)
+    const sample = { volume: 157, totalEv: 157 * 40, residuals }
+    const bounds = chipVariance(sample)
+    // An individual residual varies by about 100 chips, a series mean by about 8.
+    expect(bounds?.p10).toBeCloseTo(30, -1)
+    expect(bounds?.p90).toBeCloseTo(50, -1)
+    expect(chipVariance({ ...sample, residuals: residuals.map(x => x + 20).reverse() })).toEqual(bounds)
+    // Every possible series sum differs by a multiple of 200 chips.
+    for (const limit of [bounds!.p10, bounds!.p90]) {
+      const steps = (limit - 40) * 157 / 200
+      expect(steps).toBeCloseTo(Math.round(steps))
+    }
+  })
+
+  it('requires complete, varying tournament results', () => {
+    for (const residuals of [[], [3], [3, 3], [3, NaN]]) {
+      expect(chipVariance({ residuals, volume: residuals.length, totalEv: 10 })).toBeNull()
+    }
+    expect(chipVariance({ residuals: [1, 2], volume: 3, totalEv: 10 })).toBeNull()
   })
 })

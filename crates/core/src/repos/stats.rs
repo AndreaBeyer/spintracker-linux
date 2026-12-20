@@ -598,6 +598,7 @@ pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
     let mut blind_ev: BTreeMap<(String, String), f64> = BTreeMap::new();
     let mut ev_groups = BTreeMap::<(String, String, u64), EvGroup>::new();
     let mut complete_groups = true;
+    let mut complete_profits = true;
     let mut chip_ev_by_game: HashMap<(Room, Option<String>), f64> = HashMap::new();
     let mut session_hands = Vec::new();
     while let Some(r) = rows.next()? {
@@ -606,7 +607,9 @@ pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
         let game_id: Option<String> = r.get(2)?;
         let buy_in = r.get::<_, Option<f64>>(3)?.unwrap_or(0.0);
         let prize_pool = r.get::<_, Option<f64>>(4)?.unwrap_or(0.0);
-        let hand_profit = r.get::<_, Option<f64>>(5)?.unwrap_or(0.0);
+        let profit: Option<f64> = r.get(5)?;
+        complete_profits &= profit.is_some();
+        let hand_profit = profit.unwrap_or_default();
         let player_count = r.get::<_, Option<i32>>(6)?;
         let multiplier = r.get::<_, Option<i32>>(7)?.unwrap_or(0);
         let hand_position = r.get::<_, Option<i32>>(8)?.unwrap_or(0);
@@ -732,6 +735,10 @@ pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
     let total_tournaments: i64 = sessions.iter().map(|s| s.tournaments).sum();
     let avg_chips_ev = if total_tournaments > 0 { round_to(total_ev / total_tournaments as f64, 2) } else { 0.0 };
 
+    // Use the same tournament keys as the EV totals, independent of the chart axis.
+    let chip_residuals = (complete_groups && complete_profits && games.len() as i64 == total_tournaments)
+        .then(|| games.iter().map(|(key, game)| game.chip_profit - chip_ev_by_game[key]).collect::<Vec<_>>());
+
     let theoretical_groups = complete_groups.then(|| {
         ev_groups.into_iter().map(|((room, name, stake), group)| json!({
             "room": room, "name": name, "buy_in": f64::from_bits(stake),
@@ -754,6 +761,7 @@ pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
         "total_ev": total_ev,
         "total_tournaments": total_tournaments,
         "avg_chips_ev": avg_chips_ev,
+        "chip_residuals": chip_residuals,
         "cev_by_position": cev_by_position,
         "count_by_position": count_by_position,
         "tournaments_by_position": tournaments_by_position,

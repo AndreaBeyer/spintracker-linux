@@ -367,3 +367,32 @@ export function breakevenChipEvForTable(table: MultiplierWeight[], room: Sharing
   }
   return high * startingStack * PLAYERS_PER_SPIN - startingStack
 }
+
+export interface ChipSample {
+  residuals: number[]
+  volume: number
+  totalEv: number
+}
+
+/** Bootstrap whole tournaments, keeping the observed adjusted mean as the centre. */
+export function chipVariance({ residuals, volume, totalEv }: ChipSample) {
+  if (volume < 2 || residuals.length !== volume || !Number.isFinite(totalEv) || !residuals.every(Number.isFinite)) return null
+
+  // The backend iterates a hash map. Stable ordering keeps repeated selections reproducible.
+  const sorted = [...residuals].sort((a, b) => a - b)
+  if (sorted[0] === sorted[volume - 1]) return null
+  const mean = sorted.reduce((sum, value) => sum + value, 0) / volume
+  const centered = sorted.map(value => value - mean)
+  const random = createRandom(42)
+  const simulations = 2000
+  const means = []
+  for (let run = 0; run < simulations; run++) {
+    let chips = totalEv
+    for (let draw = 0; draw < volume; draw++) {
+      chips += centered[Math.floor(random() * volume)]
+    }
+    means.push(chips / volume)
+  }
+  means.sort((a, b) => a - b)
+  return { p10: quantile(means, BAND_QUANTILES.p10), p90: quantile(means, BAND_QUANTILES.p90) }
+}

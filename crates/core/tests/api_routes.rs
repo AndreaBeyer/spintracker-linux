@@ -55,6 +55,8 @@ fn get_routes_read_their_query_string() {
     let mut expected = golden("dashboard_hero.json");
     let buy_ins = dashboard["data"].as_object_mut().unwrap().remove("total_buy_ins").unwrap();
     assert!(buy_ins.as_f64().is_some_and(|cost| cost > 0.0));
+    let residuals = dashboard["data"].as_object_mut().unwrap().remove("chip_residuals").unwrap();
+    assert_eq!(residuals.as_array().unwrap().len() as u64, dashboard["data"]["total_tournaments"]);
     let groups = dashboard["data"].as_object_mut().unwrap().remove("theoretical_groups").unwrap();
     assert!(groups.as_array().is_some_and(|groups| !groups.is_empty()));
     let averages = dashboard["data"].as_object_mut().unwrap().remove("averages").unwrap();
