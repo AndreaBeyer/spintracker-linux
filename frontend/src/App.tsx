@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Layout from '@/components/layout/Layout'
 import ErrorBoundary from '@/components/ui/ErrorBoundary'
 import NotificationContainer from '@/components/ui/NotificationContainer'
@@ -12,6 +12,7 @@ import { useAutoImportStore } from '@/stores/autoImportStore'
 import { useFilterStore } from '@/stores/filterStore'
 import { useUpdateStore } from '@/stores/updateStore'
 import { heroNamesOf } from '@/utils/heroNames'
+import { canShowHudTab } from '@/utils/hudNavigation'
 
 const Dashboard = lazy(() => import('@/views/Dashboard'))
 const HandHistory = lazy(() => import('@/views/HandHistory'))
@@ -60,7 +61,7 @@ export default function App() {
                 <Route path="/hands" element={<HandHistory />} />
                 <Route path="/analysis" element={<Analysis />} />
                 <Route path="/players" element={<Players />} />
-                <Route path="/hud" element={<LiveHud />} />
+                <Route path="/hud" element={canShowHudTab() ? <LiveHud /> : <Navigate to="/" replace />} />
                 <Route path="/ranges" element={<Ranges />} />
                 <Route path="/settings" element={<Settings />} />
               </Routes>

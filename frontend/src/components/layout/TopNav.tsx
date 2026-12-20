@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { SlidersHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
+import { canShowHudTab } from '@/utils/hudNavigation'
 
 /** Application bar: logo, page tabs, then the actions passed as children (hero, import, ...). */
 export default function TopNav({ children }: { children?: ReactNode }) {
@@ -14,7 +15,7 @@ export default function TopNav({ children }: { children?: ReactNode }) {
     { name: t('navigation.history'), href: '/hands' },
     { name: t('navigation.analysis'), href: '/analysis' },
     { name: t('navigation.players'), href: '/players' },
-    { name: t('navigation.hud'), href: '/hud' },
+    ...(canShowHudTab() ? [{ name: t('navigation.hud'), href: '/hud' }] : []),
     { name: t('navigation.ranges'), href: '/ranges' },
   ]
 
