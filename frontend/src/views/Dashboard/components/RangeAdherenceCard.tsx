@@ -9,7 +9,7 @@ import { RESPECT_COLORS, respectTone } from '@/utils/rangeAdherence'
 import { formatNumber } from '@/utils/ranges'
 
 /** The share of the compared decisions that follow the hero's ranges, over the dashboard's filters. */
-export default function RangeAdherenceCard() {
+export default function RangeAdherenceCard({ className }: { className?: string }) {
   const { t, i18n } = useTranslation()
   const hasHydrated = useFilterStore((s) => s.hasHydrated)
   const lastUpdate = useAppStore((s) => s.lastUpdate)
@@ -33,7 +33,7 @@ export default function RangeAdherenceCard() {
   const value = loading ? '—' : respect === null ? t('dashboard.range_adherence_na') : `${formatNumber(respect * 100, i18n.language, 1)} %`
 
   return (
-    <Card>
+    <Card className={className}>
       <dl className="whitespace-nowrap">
         <div title={t('dashboard.range_adherence_hint')}>
           <dt className="stat-label">{t('dashboard.range_adherence')}</dt>

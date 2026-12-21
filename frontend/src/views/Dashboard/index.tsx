@@ -13,6 +13,8 @@ import RangeAdherenceCard from './components/RangeAdherenceCard'
 import { dashboardRoi } from './dashboardRoi'
 import SessionList from './components/SessionList'
 
+const HEADER_CARD_CLASS = 'px-3 py-3'
+
 interface CevRow {
   key: string
   label: string
@@ -114,10 +116,10 @@ export default function Dashboard() {
           <h1 className="page-title">{t('dashboard.title')}</h1>
           <p className="page-subtitle">{t('dashboard.subtitle')}</p>
         </div>
-        <LoadingOverlay loading={isLoading} className="ml-auto min-w-0">
-          <div role="group" aria-label={t('dashboard.averages')} className="flex flex-wrap justify-end gap-3">
-            <RangeAdherenceCard />
-            <Card>
+        <LoadingOverlay loading={isLoading} className="ml-auto min-w-0 max-w-full">
+          <div role="group" aria-label={t('dashboard.averages')} className="flex flex-wrap gap-3">
+            <RangeAdherenceCard className={HEADER_CARD_CLASS} />
+            <Card className={HEADER_CARD_CLASS}>
               <dl className="flex gap-5 whitespace-nowrap">
                 {roiRows.map(({ label, hint, value, tone }) => (
                   <div
@@ -138,14 +140,14 @@ export default function Dashboard() {
                 ))}
               </dl>
             </Card>
-            <Card>
+            <Card className={HEADER_CARD_CLASS}>
               <dl className="whitespace-nowrap" title={t('dashboard.active_play_hint')}>
                 <dt className="stat-label">{t('dashboard.play_time')}</dt>
                 <dd className="mt-1 font-mono text-base font-semibold text-gray-100">{playTime ?? '—'}</dd>
               </dl>
             </Card>
             {activityRows.map(({ label, hint, spins, profit, expectedProfit }) => (
-              <Card key={label}>
+              <Card key={label} className={HEADER_CARD_CLASS}>
                 <dl>
                   <dt className="stat-label" title={hint}>{label}</dt>
                   <dd className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm">
