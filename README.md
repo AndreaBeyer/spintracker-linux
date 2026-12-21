@@ -24,14 +24,11 @@ On Linux (amd64), we recommend [Betclic Poker Linux](https://github.com/AndreaBe
 
 After playing, export your Betclic hand histories and save the ZIPs in SpinTracker’s watched Betclic folder. SpinTracker does not install or launch the poker client.
 
-### Unibet — recommended setup with WinBoat
+### Unibet Poker — recommended unofficial launcher
 
-For the Unibet Windows desktop client, we recommend [WinBoat](https://www.winboat.app/). It runs Windows in a virtual machine and lets you open Windows applications from your Linux desktop. You can also share hand histories with SpinTracker through a folder accessible from both systems.
+On Linux (amd64), we recommend [Unibet Poker Linux](https://github.com/AndreaBeyer/Unibet-Poker-Linux), a separate, unofficial launcher for Unibet France. At the first launch, click **Télécharger Unibet** (Download Unibet). The launcher downloads Unibet’s official Windows installer and sets up its own Wine and DXVK. No separate Wine installation or Windows virtual machine is required.
 
-1. Check the poker room’s rules on virtual machines and tracking software before playing. Compatibility can change with client updates.
-2. Review [WinBoat’s requirements and installation guide](https://github.com/winboat-org/winboat#readme), enable hardware virtualization and complete the Windows setup. You need your own Windows license for activation.
-3. From Windows, download the poker client from [Unibet Poker](https://www.unibet.fr/poker) and install it.
-4. Save or copy your hand histories to a shared folder. In SpinTracker, select the Linux path to that folder.
+For post-session analysis, enable Unibet’s text hand-history exports, then point SpinTracker at the folder where the client writes them. Check that the client exports your histories before relying on automatic import.
 
 ### Alternative with Wine
 
@@ -91,7 +88,7 @@ In **Automatic import**, enable **Import hands automatically** and use **Choose 
 | --- | --- |
 | Winamax | Select the folder containing the client's text hand histories. |
 | Betclic | Save each exported ZIP archive in the watched folder without extracting it. |
-| Unibet | Use the automatic text exports, usually in `Documents\Unibet Poker\History\Exports\Automatic` on Windows. With WinBoat, copy them to the shared folder if needed. |
+| Unibet | Use the automatic text exports, usually in `Documents\Unibet Poker\History\Exports\Automatic` on Windows. Select the folder actually used by your Unibet client. |
 
 ### Daily Betclic archives on Linux
 

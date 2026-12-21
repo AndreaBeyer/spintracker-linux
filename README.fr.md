@@ -24,14 +24,11 @@ Sur Linux (amd64), nous recommandons [Betclic Poker Linux](https://github.com/An
 
 Après votre session, exportez vos historiques depuis Betclic et déposez les ZIP dans le dossier Betclic surveillé par SpinTracker. SpinTracker n’installe ni ne lance le logiciel de poker.
 
-### Unibet — solution recommandée avec WinBoat
+### Unibet Poker — lanceur non officiel recommandé
 
-Pour l’application Windows d’Unibet, nous recommandons [WinBoat](https://www.winboat.app/). Il exécute Windows dans une machine virtuelle et permet d’ouvrir les applications Windows depuis le bureau Linux. Un dossier partagé entre les deux systèmes permet à SpinTracker de lire vos historiques de mains.
+Sur Linux (amd64), nous recommandons [Unibet Poker Linux](https://github.com/AndreaBeyer/Unibet-Poker-Linux), un lanceur non officiel, distinct de SpinTracker, pour le client d’Unibet France. Au premier lancement, cliquez sur **Télécharger Unibet**. Le lanceur récupère l’installateur Windows officiel d’Unibet et configure sa propre copie de Wine et de DXVK. Inutile d’installer Wine séparément ou de configurer une machine virtuelle Windows.
 
-1. Avant de jouer, vérifiez les règles de la salle concernant les machines virtuelles et les logiciels de suivi. La compatibilité peut évoluer au fil des mises à jour.
-2. Consultez les [prérequis et le guide d’installation de WinBoat](https://github.com/winboat-org/winboat#readme), activez la virtualisation matérielle et terminez la configuration de Windows. L’activation de Windows nécessite votre propre licence.
-3. Depuis Windows, téléchargez le logiciel de poker sur le site d’[Unibet Poker](https://www.unibet.fr/poker), puis installez-le.
-4. Enregistrez ou copiez vos historiques dans un dossier partagé. Dans SpinTracker, sélectionnez le chemin de ce dossier sous Linux.
+Pour l’analyse après session, activez les exports d’historiques au format texte dans Unibet, puis indiquez à SpinTracker le dossier dans lequel le client les enregistre. Vérifiez que le client exporte vos mains avant de vous appuyer sur l’import automatique.
 
 ### Alternative avec Wine
 
@@ -90,7 +87,7 @@ Dans **Import automatique**, activez **Importer les mains automatiquement**, pui
 | --- | --- |
 | Winamax | Sélectionnez le dossier contenant les historiques de mains au format texte. |
 | Betclic | Déposez chaque archive ZIP exportée dans le dossier surveillé, sans la décompresser. |
-| Unibet | Utilisez les exports automatiques au format texte, généralement enregistrés sous Windows dans `Documents\Unibet Poker\History\Exports\Automatic`. Avec WinBoat, copiez-les dans le dossier partagé si nécessaire. |
+| Unibet | Utilisez les exports automatiques au format texte, généralement enregistrés sous Windows dans `Documents\Unibet Poker\History\Exports\Automatic`. Sélectionnez le dossier effectivement utilisé par votre client Unibet. |
 
 ### Archives journalières Betclic sous Linux
 
