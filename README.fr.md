@@ -6,7 +6,7 @@ SpinTracker pour Linux est un fork indépendant de [SpinTracker pour Windows](ht
 
 SpinTracker fonctionne nativement sous Linux. Importez vos historiques de Spin & Go, analysez vos résultats et rejouez vos mains après chaque session. **Le HUD en temps réel est disponible uniquement sous Windows.**
 
-[Télécharger pour Linux (.deb, amd64)](https://github.com/AndreaBeyer/spintracker-linux/releases) · [Compiler depuis les sources (en anglais)](LINUX.md)
+[Télécharger pour Linux (.deb, x86-64)](https://github.com/AndreaBeyer/spintracker-linux/releases) · [Compiler depuis les sources (en anglais)](LINUX.md)
 
 Le paquet Linux x86-64 est destiné aux distributions récentes basées sur Debian ou Ubuntu qui fournissent ses dépendances. Le paquet 1.6.5 a été compilé et testé sous Debian 13 ; les autres distributions n’ont pas été vérifiées pour cette version.
 
@@ -20,13 +20,13 @@ SpinTracker fonctionne sans Wine ni Windows. Le choix de l’environnement de je
 
 ### Betclic Poker — lanceur non officiel recommandé
 
-Sur Linux (amd64), nous recommandons [Betclic Poker Linux](https://github.com/AndreaBeyer/Betclic-Poker-Linux), un lanceur non officiel distinct de SpinTracker. Au premier lancement, cliquez sur **Télécharger Betclic**. Le lanceur récupère le logiciel Windows officiel directement auprès de Betclic et configure sa propre copie de Wine. Inutile d’installer Wine séparément ou de configurer une machine virtuelle Windows.
+Sur Linux (x86-64), nous recommandons [Betclic Poker Linux](https://github.com/AndreaBeyer/Betclic-Poker-Linux), un lanceur non officiel distinct de SpinTracker. Au premier lancement, cliquez sur **Télécharger Betclic**. Le lanceur récupère le logiciel Windows officiel directement auprès de Betclic et configure sa propre copie de Wine. Inutile d’installer Wine séparément ou de configurer une machine virtuelle Windows.
 
 Après votre session, exportez vos historiques depuis Betclic et déposez les ZIP dans le dossier Betclic surveillé par SpinTracker. SpinTracker n’installe ni ne lance le logiciel de poker.
 
 ### Unibet Poker — lanceur non officiel recommandé
 
-Sur Linux (amd64), nous recommandons [Unibet Poker Linux](https://github.com/AndreaBeyer/Unibet-Poker-Linux), un lanceur non officiel, distinct de SpinTracker, pour le client d’Unibet France. Au premier lancement, cliquez sur **Télécharger Unibet**. Le lanceur récupère l’installateur Windows officiel d’Unibet et configure sa propre copie de Wine et de DXVK. Inutile d’installer Wine séparément ou de configurer une machine virtuelle Windows.
+Sur Linux (x86-64), nous recommandons [Unibet Poker Linux](https://github.com/AndreaBeyer/Unibet-Poker-Linux), un lanceur non officiel, distinct de SpinTracker, pour le client d’Unibet France. Au premier lancement, cliquez sur **Télécharger Unibet**. Le lanceur récupère l’installateur Windows officiel d’Unibet et configure sa propre copie de Wine et de DXVK. Inutile d’installer Wine séparément ou de configurer une machine virtuelle Windows.
 
 Pour l’analyse après session, activez les exports d’historiques au format texte dans Unibet, puis indiquez à SpinTracker le dossier dans lequel le client les enregistre. Vérifiez que le client exporte vos mains avant de vous appuyer sur l’import automatique.
 
