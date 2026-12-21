@@ -63,7 +63,7 @@ Ce comparatif porte sur [SpinTracker pour Linux 1.6.8](https://github.com/Andrea
 - **Moyennes par jour et par heure :** Consultez le nombre moyen de Spins, le gain net et le gain attendu (EV) par jour joué et par heure.
 - **Graphique en jetons :** Suivez les gains et l’EV cumulés par main, par tournoi ou par date. L’affichage par main est proposé par défaut, sauf si un autre choix est enregistré.
 - **Variance du cEV :** P10 et P90 encadrent les 80 % centraux des résultats moyens simulés en jetons par tournoi, au même volume que votre sélection. Ce sont des estimations, pas des garanties.
-- **Graphique en euros :** Comparez le gain net et l’EV cumulés par date ou par tournoi, toutes positions confondues. Le filtre de position s’applique uniquement au graphique en jetons.
+- **Graphique en euros :** Comparez le gain net et l’EV cumulés par date ou par tournoi, toutes positions confondues. Le filtre de position s’applique uniquement au graphique en jetons. Un dégradé léger souligne l’écart entre les courbes et change de couleur à leur croisement.
 - **Sessions et dates :** Faites défiler les dix dernières sessions. La période **Tout** apparaît en premier, **Hier** est accessible en un clic et les dates couvrent des journées entières en heure locale.
 - **Multiplicateurs :** Cliquez sur un multiplicateur pour ouvrir les Spins correspondants dans **Historique**, sans perdre les filtres de compte, de période, de buy-in et de nombre de tables.
 

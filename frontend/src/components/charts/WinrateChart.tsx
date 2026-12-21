@@ -9,6 +9,7 @@ import { useAppStore } from '@/stores/appStore'
 import { useChartPrefsStore } from '@/stores/chartPrefsStore'
 import { buyInParam, currentDateRange, useFilterStore } from '@/stores/filterStore'
 import { chartPosition, chartView, type ChartMode, type ChartLineKey, type ChartPoint } from '@/utils/chartPoints'
+import { profitShading } from '@/utils/profitShading'
 import { logError } from '@/utils/log'
 import LoadingOverlay from '@/components/ui/LoadingOverlay'
 import ChartSettingsMenu from './ChartSettingsMenu'
@@ -130,7 +131,8 @@ export default function WinrateChart() {
 
   const option = useMemo((): echarts.EChartsOption => {
     const keys: LineKey[] = chartMode === 'chips' ? CHIP_LINES : EURO_LINES
-    const series = keys
+    const shadeGap = chartMode === 'euro' && visible.euroProfit && visible.euroEvProfit && shown.length > 1
+    const series: echarts.SeriesOption[] = keys
       .filter((key) => visible[key])
       .map((key) => ({
         name: labels[key],
@@ -141,7 +143,7 @@ export default function WinrateChart() {
         lineStyle: { width: chartMode === 'euro' ? 3 : 2 },
         emphasis: { focus: 'series' as const },
         large: true,
-        ...(key === 'euroProfit' && {
+        ...(key === 'euroProfit' && !shadeGap && {
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
               { offset: 0, color: 'rgba(16, 185, 129, 0.3)' },
@@ -150,6 +152,11 @@ export default function WinrateChart() {
           },
         }),
       }))
+
+    if (shadeGap) {
+      // Append so the existing series indices and axis tooltip keep their order.
+      series.push(profitShading(shown, { net: LINE_COLORS.euroProfit, ev: LINE_COLORS.euroEvProfit }))
+    }
 
     return {
       backgroundColor: 'transparent',
@@ -160,7 +167,8 @@ export default function WinrateChart() {
         borderColor: '#262b34',
         textStyle: { color: '#a7aab3' },
         formatter: (params) => {
-          const items = Array.isArray(params) ? params : [params]
+          const items = (Array.isArray(params) ? params : [params]).filter((item) => item.seriesType !== 'custom')
+          if (items.length === 0) return ''
           const first = items[0] as unknown as { axisValueLabel: string; dataIndex: number }
           const hovered = shown[first.dataIndex]
           let header = first.axisValueLabel
