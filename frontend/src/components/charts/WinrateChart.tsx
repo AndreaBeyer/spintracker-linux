@@ -29,7 +29,7 @@ const EURO_LINES: LineKey[] = ['euroProfit', 'euroEvProfit']
 const POSITIONS = ['all', 'HU_SB', 'HU_BB', '3W_BTN', '3W_SB', '3W_BB'] as const
 const STATS_BOX_MIN_WIDTH = 250
 const STATS_BOX_MIN_HEIGHT = 150
-const STATS_BOX_START = { x: 80, y: 280 }
+const STATS_BOX_START = { x: 104, y: 28 }
 
 function toPoints(raw: Json): ChartPoint[] {
   if (Array.isArray(raw)) {
