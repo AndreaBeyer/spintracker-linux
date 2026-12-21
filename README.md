@@ -10,6 +10,12 @@ SpinTracker runs natively on Linux. Import your Spin & Go hand histories, review
 
 The Linux x86-64 package is intended for recent Debian- and Ubuntu-based distributions that provide its dependencies. The 1.6.5 package was built and tested on Debian 13; other distributions have not been verified for this release.
 
+## Dashboard demo
+
+<a href=".github/demo.png"><img src=".github/demo.png" width="360" alt="SpinTracker dashboard with demo data"></a>
+
+Click the preview to open the full-size image.
+
 ## Playing poker on Linux
 
 SpinTracker needs neither Wine nor Windows. Your choice of setup depends on the poker client you use to play.

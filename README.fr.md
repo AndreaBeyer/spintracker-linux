@@ -10,6 +10,12 @@ SpinTracker fonctionne nativement sous Linux. Importez vos historiques de Spin &
 
 Le paquet Linux x86-64 est destiné aux distributions récentes basées sur Debian ou Ubuntu qui fournissent ses dépendances. Le paquet 1.6.5 a été compilé et testé sous Debian 13 ; les autres distributions n’ont pas été vérifiées pour cette version.
 
+## Aperçu du tableau de bord
+
+<a href=".github/demo.png"><img src=".github/demo.png" width="360" alt="Tableau de bord SpinTracker avec des données de démonstration"></a>
+
+Cliquez sur l’aperçu pour afficher l’image en taille réelle.
+
 ## Jouer au poker sous Linux
 
 SpinTracker fonctionne sans Wine ni Windows. Le choix de l’environnement de jeu dépend du logiciel de votre salle de poker.
