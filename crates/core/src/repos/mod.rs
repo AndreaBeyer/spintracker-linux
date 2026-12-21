@@ -15,3 +15,5 @@ pub mod player_queries;
 pub mod players;
 pub mod stats;
 pub mod tournaments;
+
+pub mod hand_deletion;

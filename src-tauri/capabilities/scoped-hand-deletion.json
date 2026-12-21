@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "scoped-hand-deletion",
+  "description": "Allow only the main window to review and delete filtered hand history",
+  "windows": ["main"],
+  "permissions": ["allow-scoped-hand-deletion"]
+}

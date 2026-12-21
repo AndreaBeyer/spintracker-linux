@@ -114,6 +114,7 @@ pub fn run() {
             commands::export_data,
             commands::save_text_file,
             commands::delete_all_hands,
+            commands::scoped_hand_deletion,
             commands::set_active_database,
             commands::auto_import_get,
             commands::auto_import_set,

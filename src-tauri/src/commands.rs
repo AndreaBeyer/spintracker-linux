@@ -119,6 +119,35 @@ pub async fn delete_all_hands(app: AppHandle, window: WebviewWindow) -> Value {
     api::call(&app, "POST", "/db/delete-all", Some(json!({}))).await
 }
 
+/// The main window previews an exact subset, then sends the same plan after confirmation.
+#[tauri::command]
+pub async fn scoped_hand_deletion(
+    app: AppHandle,
+    window: WebviewWindow,
+    filter: Option<spintracker_core::repos::hand_deletion::Filter>,
+    plan: Option<spintracker_core::repos::hand_deletion::Plan>,
+) -> Value {
+    if let Some(denied) = main_window_only(&window) {
+        return denied;
+    }
+    let _guard = autoimport::archive::JOB.lock().await;
+    let Some(backend) = app.state::<BackendState>().ready() else {
+        return json!({ "success": false, "error": "The database is not ready" });
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let result = match (filter, plan) {
+            (Some(filter), None) => backend.preview_hand_deletion(filter).map(|p| json!({"success": true, "data": p})),
+            (None, Some(plan)) => backend.apply_hand_deletion(plan).map(|removed| match removed {
+                Some(hands) => json!({"success": true, "data": hands}),
+                None => json!({"success": false, "stale": true}),
+            }),
+            (None, None) => backend.deletion_buy_ins().map(|options| json!({"success": true, "data": options})),
+            _ => return json!({"success": false, "error": "Ambiguous deletion request"}),
+        };
+        result.unwrap_or_else(|error| json!({"success": false, "error": error.to_string()}))
+    }).await.unwrap_or_else(|error| json!({"success": false, "error": error.to_string()}))
+}
+
 #[tauri::command]
 pub async fn set_active_database(app: AppHandle, window: WebviewWindow, id: Value) -> Value {
     if let Some(denied) = main_window_only(&window) {

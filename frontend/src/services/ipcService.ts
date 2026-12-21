@@ -1,3 +1,4 @@
+import type { HandDeletionFilter, HandDeletionPlan } from '@/utils/handDeletion'
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import type { ExportBucket, ExportFilter } from '@/utils/exportFilter'
@@ -207,6 +208,11 @@ export const ipcService = {
 
   // Maintenance
   deleteAllHands: () => command<ApiResult>('delete_all_hands'),
+  deletionBuyIns: () => command<ApiResult<number[]>>('scoped_hand_deletion', { filter: null, plan: null }),
+  previewHandDeletion: (filter: HandDeletionFilter) =>
+    command<ApiResult<HandDeletionPlan>>('scoped_hand_deletion', { filter, plan: null }),
+  applyHandDeletion: (plan: HandDeletionPlan) =>
+    command<ApiResult<number>>('scoped_hand_deletion', { filter: null, plan }),
   cleanBetclicZips: async (title: string, saveTitle: string) =>
     normalizeCleanZipResult(await command<unknown>('clean_betclic_zips', { title, saveTitle })),
   importHandHistory: () => command<ApiResult & ImportCounts & { archiveIssues: number; errors: unknown[] }>('import_hand_history'),

@@ -832,6 +832,25 @@
         "desc": "Télécharger vos mains au format ZIP, filtrées par période, salle et buy-in",
         "button": "Exporter…"
       },
+      "delete_filtered": {
+        "title": "Supprimer certaines mains",
+        "desc": "Filtrer par salle, buy-in ou date sans toucher aux autres mains.",
+        "button": "Choisir les filtres…",
+        "intro": "Choisis au moins un filtre. Les archives, fichiers d’origine, notes et ranges restent en place.",
+        "room": "Salle",
+        "all_rooms": "Toutes les salles",
+        "buy_in": "Buy-in",
+        "all_buy_ins": "Tous les buy-ins",
+        "date_from": "Du (inclus)",
+        "date_to": "Au (inclus)",
+        "preview": "Vérifier la sélection",
+        "confirmation": "{{hands}} main(s) seront supprimées définitivement de la base active et les statistiques seront recalculées.",
+        "confirm": "Supprimer ces mains",
+        "done": "{{hands}} main(s) supprimées.",
+        "empty": "Aucune main ne correspond à ces filtres.",
+        "stale": "Les données ont changé depuis l’aperçu. Vérifie à nouveau la sélection.",
+        "error": "Impossible de traiter cette sélection. Aucune suppression n’a été confirmée."
+      },
       "delete": {
         "title": "Supprimer toutes les données",
         "desc": "Supprime définitivement toutes les mains et statistiques",

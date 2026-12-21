@@ -17,6 +17,7 @@ import { AUTO_IMPORT_ANCHOR, RANGES_ANCHOR, STAT_COLORS_ANCHOR } from './anchors
 import AutoImportCard from './components/AutoImportCard'
 import RangesSettings from './components/RangesSettings'
 import SettingRow from './components/SettingRow'
+import ScopedDeleteDialog from './components/ScopedDeleteDialog'
 import StatColorsSettings from './components/StatColorsSettings'
 import { logError } from '@/utils/log'
 
@@ -55,6 +56,8 @@ export default function Settings() {
   const [editingDbId, setEditingDbId] = useState<string | number | null>(null)
   const [editingDbName, setEditingDbName] = useState('')
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false)
+  const [scopedDeleteOpen, setScopedDeleteOpen] = useState(false)
+  const closeScopedDelete = useCallback(() => setScopedDeleteOpen(false), [])
   const [dbToDelete, setDbToDelete] = useState<Json | null>(null)
 
   const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -308,6 +311,12 @@ export default function Settings() {
               {t('settings.database.export.button')}
             </button>
           </SettingRow>
+          <SettingRow icon={Trash2} title={t('settings.database.delete_filtered.title')} description={t('settings.database.delete_filtered.desc')}>
+            <button onClick={() => setScopedDeleteOpen(true)} className="btn-secondary flex items-center gap-2">
+              <Trash2 className="w-4 h-4" />
+              {t('settings.database.delete_filtered.button')}
+            </button>
+          </SettingRow>
           <SettingRow icon={Trash2} title={t('settings.database.delete.title')} description={t('settings.database.delete.desc')}>
             <button onClick={() => setConfirmDeleteAll(true)} className="btn-danger flex items-center gap-2">
               <Trash2 className="w-4 h-4" />
@@ -364,6 +373,14 @@ export default function Settings() {
       </Card>
 
       <ExportDialog open={exportOpen} onClose={closeExport} />
+      {scopedDeleteOpen && (
+        <ScopedDeleteDialog onClose={closeScopedDelete} onDeleted={(hands) => {
+          closeScopedDelete()
+          notify.success(t('settings.database.delete_filtered.done', { hands: new Intl.NumberFormat(i18n.language).format(hands) }),
+            t('settings.messages.data_deleted_title'))
+          void Promise.all([loadPlayers(), refreshAll()])
+        }} />
+      )}
 
       <ConfirmDialog
         open={confirmDeleteAll}

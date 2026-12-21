@@ -778,6 +778,25 @@
         "desc": "Download your hands as a ZIP, filtered by period, room and buy-in",
         "button": "Export…"
       },
+      "delete_filtered": {
+        "title": "Delete selected hands",
+        "desc": "Filter by room, buy-in or date without affecting other hands.",
+        "button": "Choose filters…",
+        "intro": "Choose at least one filter. Archives, original files, notes and ranges are kept.",
+        "room": "Room",
+        "all_rooms": "All rooms",
+        "buy_in": "Buy-in",
+        "all_buy_ins": "All buy-ins",
+        "date_from": "From (inclusive)",
+        "date_to": "To (inclusive)",
+        "preview": "Review selection",
+        "confirmation": "{{hands}} hand(s) will be permanently deleted from the active database and statistics will be recalculated.",
+        "confirm": "Delete these hands",
+        "done": "{{hands}} hand(s) deleted.",
+        "empty": "No hands match these filters.",
+        "stale": "The data changed after the preview. Review the selection again.",
+        "error": "Could not process this selection. No deletion was confirmed."
+      },
       "delete": {
         "title": "Delete all data",
         "desc": "Permanently delete all hands and statistics",

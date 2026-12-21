@@ -10,6 +10,7 @@ const COMMANDS: &[&str] = &[
     "export_data",
     "save_text_file",
     "delete_all_hands",
+    "scoped_hand_deletion",
     "set_active_database",
     "auto_import_get",
     "auto_import_set",

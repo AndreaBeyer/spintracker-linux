@@ -164,6 +164,29 @@ impl Backend {
         &self.registry
     }
 
+    pub fn deletion_buy_ins(&self) -> Result<Vec<i64>> {
+        crate::repos::hand_deletion::buy_ins(&*self.db.conn()?)
+    }
+
+    pub fn preview_hand_deletion(&self, filter: crate::repos::hand_deletion::Filter) -> Result<crate::repos::hand_deletion::Plan> {
+        let database = self.registry.get_active().ok_or_else(|| Error::Message("No active database".into()))?;
+        let version = self.db.data_version();
+        let hands = crate::repos::hand_deletion::count(&*self.db.conn()?, &filter)?;
+        Ok(crate::repos::hand_deletion::Plan { filter, database_id: database.id, version, hands })
+    }
+
+    pub fn apply_hand_deletion(&self, plan: crate::repos::hand_deletion::Plan) -> Result<Option<usize>> {
+        let Some(database) = self.registry.get_active() else { return Ok(None) };
+        if database.id != plan.database_id || self.db.data_version() != plan.version {
+            return Ok(None);
+        }
+        let removed = crate::repos::hand_deletion::delete(&mut *self.db.conn()?, &plan.filter, plan.hands)?;
+        if removed.is_some() {
+            self.db.bump_data_version();
+        }
+        Ok(removed)
+    }
+
     /// Computes the stat flags the active database lacks (existing databases, or after the flags
     /// changed). `progress(done, total)` is called after each batch.
     pub fn backfill_flags(&self, progress: impl FnMut(u64, u64)) -> Result<u64> {
