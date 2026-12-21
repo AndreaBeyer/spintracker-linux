@@ -66,6 +66,10 @@ export default function Dashboard() {
   ]
 
   const averages = stats.averages
+  const activeMinutes = averages?.active_play_minutes
+  const playTime = typeof activeMinutes === 'number'
+    ? t('dashboard.play_time_value', { hours: Math.floor(activeMinutes / 60), minutes: activeMinutes % 60 })
+    : null
   const activityRows = [
     {
       label: t('dashboard.per_active_day'),
@@ -75,6 +79,7 @@ export default function Dashboard() {
     },
     {
       label: t('dashboard.per_hour'),
+      hint: t('dashboard.active_play_hint'),
       spins: averages?.spins_per_hour,
       profit: averages?.profit_per_hour,
       expectedProfit: averages?.ev_profit_per_hour,
@@ -133,10 +138,16 @@ export default function Dashboard() {
                 ))}
               </dl>
             </Card>
-            {activityRows.map(({ label, spins, profit, expectedProfit }) => (
+            <Card>
+              <dl className="whitespace-nowrap" title={t('dashboard.active_play_hint')}>
+                <dt className="stat-label">{t('dashboard.play_time')}</dt>
+                <dd className="mt-1 font-mono text-base font-semibold text-gray-100">{playTime ?? '—'}</dd>
+              </dl>
+            </Card>
+            {activityRows.map(({ label, hint, spins, profit, expectedProfit }) => (
               <Card key={label}>
                 <dl>
-                  <dt className="stat-label">{label}</dt>
+                  <dt className="stat-label" title={hint}>{label}</dt>
                   <dd className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm">
                     <span className="font-mono text-base font-semibold text-gray-100">
                       {spins?.toLocaleString(undefined, { maximumFractionDigits: 1 }) ?? '—'}

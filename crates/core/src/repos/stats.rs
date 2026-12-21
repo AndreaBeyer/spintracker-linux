@@ -731,6 +731,9 @@ pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
         }
     }
 
+    let active_play = crate::stats::activity::observed_play_milliseconds(
+        session_hands.iter().map(|hand| (hand.room.as_str(), hand.game_id.as_str(), hand.time)),
+    );
     let sessions = group_sessions(session_hands);
     let total_tournaments: i64 = sessions.iter().map(|s| s.tournaments).sum();
     let avg_chips_ev = if total_tournaments > 0 { round_to(total_ev / total_tournaments as f64, 2) } else { 0.0 };
@@ -769,6 +772,7 @@ pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
         "total_sessions": sessions.len(),
         "averages": crate::stats::activity::averages(
             sessions.iter().map(|s| (s.start, s.end)),
+            active_play,
             total_tournaments,
             total_profit_euro,
             total_ev_profit_euro,

@@ -137,6 +137,37 @@ fn theoretical_groups_count_spins_and_use_filtered_adjusted_chips() {
 }
 
 #[test]
+fn dashboard_hourly_results_use_observed_play_time_without_changing_sessions() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = Database::open(dir.path().join("activity.db")).unwrap();
+    let conn = db.conn().unwrap();
+    conn.execute("INSERT INTO players (name, room) VALUES ('Hero', 'Betclic')", []).unwrap();
+    for (id, game, time) in [
+        ("a1", "early-a", "09:00:00"), ("b1", "early-b", "09:05:00"),
+        ("a2", "early-a", "09:10:00"), ("b2", "early-b", "09:15:00"),
+        ("c1", "late", "10:30:00"), ("c2", "late", "10:45:00"),
+    ] {
+        conn.execute(
+            "INSERT INTO hands (id, room, game_id, date_time, buy_in, prize_pool, multiplier, position, player_count)
+             VALUES (?1, 'Betclic', ?2, ?3, 0.20, 0.40, 2, 1, 3)",
+            rusqlite::params![id, game, format!("2026-01-02 {time}")],
+        ).unwrap();
+        conn.execute("INSERT INTO player_hands (hand_id, player_name, position) VALUES (?1, 'Hero', 'BTN')", [id]).unwrap();
+    }
+    let query = StatsQuery { hero_name: Some("Hero".into()), ..Default::default() };
+    let report = stats::dashboard_stats(&conn, &query).unwrap();
+    let summary = &report["averages"];
+    assert_eq!(report["total_sessions"], 1);
+    assert_eq!(report["total_tournaments"], 3);
+    assert_eq!(summary["active_play_minutes"], 30);
+    assert_eq!(summary["spins_per_hour"], 6.0);
+    let net = report["total_profit"].as_f64().unwrap();
+    assert!(net > 0.0);
+    assert_eq!(summary["profit_per_hour"], net * 2.0);
+    assert_eq!(summary["spins_per_day"], 3.0);
+}
+
+#[test]
 fn dashboard_matches_the_former_backend() {
     assert_dashboard("dashboard_default.json", StatsQuery::default());
     assert_dashboard("dashboard_hero.json", StatsQuery { hero_name: Some("jmenfouu".into()), ..Default::default() });

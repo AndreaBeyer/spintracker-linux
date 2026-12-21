@@ -57,6 +57,7 @@ Ce comparatif porte sur [SpinTracker pour Linux 1.6.7](https://github.com/Andrea
 
 ### Tableau de bord et historique
 
+- **Résultats par heure :** Le temps joué est estimé entre la première et la dernière main enregistrée de chaque tournoi. Les tables simultanées comptent une seule fois et les pauses entre tournois sont exclues. Le tableau de bord affiche le temps joué utilisé pour le calcul horaire.
 - **Tables simultanées :** Le menu **TABLE**, assorti au thème, filtre les Spins selon le nombre maximal de tables actives en même temps, de **1** à **6+**. Les Spins dont la durée est inconnue figurent uniquement dans **Toutes**.
 - **ROI et EV :** Comparez le ROI effectif et le ROI ajusté (EV) dans une même carte. L’EV nette théorique par Spin est un indicateur distinct. Des séparateurs verticaux distinguent les chiffres dans les cartes de ROI, par jour et par heure.
 - **Moyennes par jour et par heure :** Consultez le nombre moyen de Spins, le gain net et le gain attendu (EV) par jour joué et par heure.
