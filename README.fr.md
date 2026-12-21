@@ -38,7 +38,7 @@ Pour l’analyse après session, activez les exports d’historiques au format t
 
 ## Différences avec la version Windows
 
-Ce comparatif porte sur [SpinTracker pour Linux 1.6.7](https://github.com/AndreaBeyer/spintracker-linux/releases/tag/v1.6.7) et la version originale [SpinTracker pour Windows 1.6.0](https://github.com/florentvdry/spintracker/releases/tag/v1.6.0). Les deux permettent d’analyser ses sessions, de rejouer ses mains et d’étudier ses ranges. Pour les détails techniques, voir le [comparatif complet du code](https://github.com/AndreaBeyer/spintracker-linux/compare/6bc4818...v1.6.6).
+Ce comparatif porte sur [SpinTracker pour Linux 1.6.8](https://github.com/AndreaBeyer/spintracker-linux/releases/tag/v1.6.8) et la version originale [SpinTracker pour Windows 1.6.0](https://github.com/florentvdry/spintracker/releases/tag/v1.6.0). Les deux permettent d’analyser ses sessions, de rejouer ses mains et d’étudier ses ranges. Pour les détails techniques, voir le [comparatif complet du code](https://github.com/AndreaBeyer/spintracker-linux/compare/6bc4818...v1.6.8).
 
 ### Installation et prise en charge de Linux
 
