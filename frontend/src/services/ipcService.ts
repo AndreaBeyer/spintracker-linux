@@ -17,10 +17,8 @@ export interface ApiResult<T = Json> {
 }
 
 export interface ButtonReport {
-  rule: { minBB: number; maxBB: number; minimum: number; percent: number }
   players: Record<number, {
     room: string
-    probable: boolean | null
     sample: { opportunities: number; limps: number; raises: number }
   }[]>
 }

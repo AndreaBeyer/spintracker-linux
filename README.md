@@ -71,9 +71,10 @@ This comparison covers [SpinTracker for Linux 1.6.6](https://github.com/AndreaBe
 
 - **Statistics by position:** Compare preflop stats by position in three-handed and heads-up play. Combined postflop and showdown figures are shown once, with their scope labelled. The selected profile and player are easier to read on dark backgrounds.
 - **Player labels:** Restore automatic regular-player detection after manually classifying a player.
-- **Button openings:** Review opening limps and raises separately for each poker room. The **Likely recreational** badge requires at least 50 unopened three-handed button opportunities at 15–25 effective big blinds, at least 20% open-limps and more limps than raises. Folds count as opportunities and opening shoves count as raises. It’s a post-session indicator, not a judgment of skill, and it doesn’t change manual labels.
+- **BTN 3MAX:** See the limps, raises and folds for each poker room. The automatic labels and the column both use unopened three-handed button opportunities at all stack depths.
 
 - **Themed controls:** The analysis view’s dropdowns remain readable when opened under Linux.
+- Players are automatically tagged Reg after 50 total hands if their three-handed button open-limp rate is at most 5% and at least one opportunity is known. Otherwise they default to Fish. Manual tags take priority.
 
 ### Ranges and replayer
 

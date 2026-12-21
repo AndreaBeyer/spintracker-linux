@@ -1,12 +1,15 @@
 //! Reading and editing players and their aliases.
 
 use rusqlite::types::Value as SqlValue;
-use rusqlite::{params, Connection, ToSql};
+use rusqlite::{params, Connection, OptionalExtension, ToSql};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use super::players::REG_HANDS_THRESHOLD;
+use super::players;
 use super::hands_query::hero_resolution_sql;
+use super::stats::{resolve_hero, selected_game_keys, GAME_KEYS_IN_CLAUSE};
+use crate::engines::concurrency::SIX_OR_MORE;
+use crate::stats::{flags::Flag, registry::flag_condition};
 use crate::Result;
 
 /// Filters of the players overview.
@@ -18,6 +21,12 @@ pub struct PlayersQuery {
     pub search: Option<String>,
     /// "reg" for regulars, anything else for the others.
     pub is_reg_filter: Option<String>,
+    /// These filters restrict membership only, never the aggregates displayed on each row.
+    pub hero_name: Option<String>,
+    pub date_from: Option<String>,
+    pub date_to: Option<String>,
+    pub buy_in: Option<f64>,
+    pub simultaneous_tables: Option<usize>,
 }
 
 fn player_json(r: &rusqlite::Row) -> rusqlite::Result<Value> {
@@ -32,64 +41,96 @@ fn player_json(r: &rusqlite::Row) -> rusqlite::Result<Value> {
     }))
 }
 
-/// Players ordered by number of hands.
+/// Players ordered by their lifetime number of hands.
 pub fn players_overview(conn: &Connection, q: &PlayersQuery) -> Result<Vec<Value>> {
     let mut clauses = Vec::new();
     let mut binds: Vec<(&str, SqlValue)> = Vec::new();
     // Search before applying the picker limit so a less active account can still be selected.
     if let Some(search) = q.search.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-        clauses.push("instr(lower(name), lower(@search)) > 0");
+        clauses.push("instr(lower(p.name), lower(@search)) > 0".into());
         binds.push(("@search", SqlValue::Text(search.into())));
     }
     if let Some(min) = q.min_hands {
-        clauses.push("total_hands >= @minHands");
+        clauses.push("p.total_hands >= @minHands".into());
         binds.push(("@minHands", min.into()));
     }
     if let Some(filter) = q.is_reg_filter.as_deref().filter(|f| !f.is_empty()) {
-        clauses.push("is_reg = @isReg");
+        clauses.push("p.is_reg = @isReg".into());
         binds.push(("@isReg", i64::from(filter == "reg").into()));
     }
+
+    let mut hands = Vec::new();
+    let hero = q.hero_name.as_deref().filter(|h| !h.trim().is_empty());
+    if let Some(name) = hero {
+        hands.push(format!("EXISTS (SELECT 1 FROM player_hands own WHERE own.hand_id = h.id AND own.player_name IN {})",
+            hero_resolution_sql("@heroName")));
+        binds.push(("@heroName", SqlValue::Text(name.into())));
+    }
+    if let Some(from) = q.date_from.as_deref().filter(|s| !s.is_empty()) {
+        hands.push("h.date_time >= @dateFrom".into());
+        binds.push(("@dateFrom", SqlValue::Text(from.into())));
+    }
+    if let Some(to) = q.date_to.as_deref().filter(|s| !s.is_empty()) {
+        hands.push("h.date_time <= @dateTo".into());
+        binds.push(("@dateTo", SqlValue::Text(to.into())));
+    }
+    if let Some(buy_in) = q.buy_in {
+        hands.push("h.buy_in = @buyIn".into());
+        binds.push(("@buyIn", SqlValue::Real(buy_in)));
+    }
+    if let Some(bucket @ 1..=SIX_OR_MORE) = q.simultaneous_tables {
+        let hero = resolve_hero(conn, hero)?;
+        let games = selected_game_keys(conn, hero.as_deref(), bucket)?;
+        hands.push(GAME_KEYS_IN_CLAUSE.into());
+        binds.push(("@games", SqlValue::Text(serde_json::to_string(&games)?)));
+    }
+    if !hands.is_empty() {
+        clauses.push(format!(
+            "p.name IN (SELECT member.player_name FROM hands h
+             JOIN player_hands member ON member.hand_id = h.id
+             WHERE h.player_count <= 3 AND {})",
+            hands.join(" AND "),
+        ));
+    }
     let where_clause = if clauses.is_empty() { String::new() } else { format!("WHERE {}", clauses.join(" AND ")) };
-    let limit = q.limit.map(|l| format!("LIMIT {l}")).unwrap_or_default();
+    let limit = if let Some(limit) = q.limit {
+        binds.push(("@limit", limit.into()));
+        "LIMIT @limit"
+    } else {
+        ""
+    };
     let mut stmt = conn.prepare(&format!(
-        "SELECT id, name, room, total_hands, total_profit, is_reg, is_reg_forced FROM players {where_clause} ORDER BY total_hands DESC {limit}"
+        "SELECT p.id, p.name, p.room, p.total_hands, p.total_profit, p.is_reg, p.is_reg_forced
+         FROM players p {where_clause} ORDER BY p.total_hands DESC {limit}",
     ))?;
     let params: Vec<(&str, &dyn ToSql)> = binds.iter().map(|(n, v)| (*n, v as &dyn ToSql)).collect();
     let rows = stmt.query_map(&params[..], player_json)?.collect::<std::result::Result<_, _>>()?;
     Ok(rows)
 }
 
-/// Stream the visible accounts only. Keep the room even when no hand qualifies.
-pub fn visit_button_hands(
+/// Per-room opening actions for the requested page, on the same hands as the automatic label.
+pub fn button_actions(
     conn: &Connection,
     ids: &[i64],
-    mut visit: impl FnMut(i64, &str, &str, [f64; 3], &str, &str),
+    mut visit: impl FnMut(i64, &str, u64, u64, u64),
 ) -> Result<()> {
-    let mut stmt = conn.prepare(
-        "SELECT p.id, h.room, p.name, b.stack, s.stack, g.stack, h.blinds, h.preflop_action
+    let opportunity = players::button_opportunity_condition();
+    let limp = flag_condition("f", Flag::Limp);
+    let raise = flag_condition("f", Flag::Rfi);
+    let mut stmt = conn.prepare(&format!(
+        "SELECT p.id, COALESCE(h.room, ''), COUNT(*), SUM({limp}), SUM({raise})
          FROM json_each(?1) ids
          CROSS JOIN players p ON p.id = ids.value
-         CROSS JOIN player_hands b ON b.player_name = p.name
-         JOIN hands h ON h.id = b.hand_id
-         LEFT JOIN player_hands s ON s.hand_id = h.id AND s.position = 'SB'
-            AND b.position = 'BTN' AND h.player_count = 3
-            AND (SELECT COUNT(*) FROM player_hands x WHERE x.hand_id = h.id) = 3
-         LEFT JOIN player_hands g ON g.hand_id = s.hand_id AND g.position = 'BB'
-         WHERE trim(h.room) <> '' AND trim(p.name) <> ''",
-    )?;
+         CROSS JOIN player_hands ph ON ph.player_name = p.name
+         JOIN hands h ON h.id = ph.hand_id
+         JOIN hand_player_flags f ON f.hand_id = ph.hand_id AND f.player_name = ph.player_name
+         WHERE {opportunity}
+         GROUP BY p.id, h.room ORDER BY p.id, h.room",
+    ))?;
     let mut rows = stmt.query([serde_json::to_string(ids)?])?;
     while let Some(row) = rows.next()? {
-        let stack = |i: usize| -> rusqlite::Result<f64> {
-            Ok(match row.get_ref(i)? {
-                rusqlite::types::ValueRef::Integer(n) => n as f64,
-                rusqlite::types::ValueRef::Real(n) => n,
-                _ => 0.0,
-            })
-        };
-        let text = |i: usize| -> rusqlite::Result<&str> {
-            Ok(row.get_ref(i)?.as_str().unwrap_or_default())
-        };
-        visit(row.get(0)?, text(1)?, text(2)?, [stack(3)?, stack(4)?, stack(5)?], text(6)?, text(7)?);
+        let room: String = row.get(1)?;
+        visit(row.get(0)?, &room, row.get(2)?, row.get(3)?, row.get(4)?);
     }
     Ok(())
 }
@@ -127,13 +168,20 @@ pub fn opponents_for_hero(conn: &Connection, hero_name: &str, limit: Option<i64>
 
 /// Sets a manual status or restores automatic detection with None. False when the player does not exist.
 pub fn set_reg_status(conn: &Connection, player_id: i64, is_reg: Option<bool>) -> Result<bool> {
-    let changed = conn.execute(
-        "UPDATE players SET is_reg = COALESCE(?1, total_hands >= ?2),
+    let name = conn.query_row(
+        "UPDATE players SET is_reg = COALESCE(?1, is_reg),
                             is_reg_forced = ?1 IS NOT NULL, updated_at = CURRENT_TIMESTAMP
-         WHERE id = ?3",
-        params![is_reg, REG_HANDS_THRESHOLD, player_id],
-    )?;
-    Ok(changed > 0)
+         WHERE id = ?2 RETURNING name",
+        params![is_reg, player_id],
+        |row| row.get::<_, String>(0),
+    ).optional()?;
+    let Some(name) = name else { return Ok(false) };
+    if is_reg.is_none() {
+        players::refresh_reg_status(conn, Some(&[name]))?;
+    } else {
+        players::invalidate_range_checks(conn)?;
+    }
+    Ok(true)
 }
 
 /// Aliases with the players linked to them.
@@ -213,12 +261,51 @@ mod tests {
     }
 
     #[test]
+    fn header_filters_change_membership_without_changing_lifetime_rows() {
+        let (_dir, db) = fixture();
+        let conn = db.conn().unwrap();
+        assert!(set_reg_status(&conn, 3, Some(true)).unwrap());
+        for (id, game, time, buy_in, opponent) in [
+            ("a1", "overlap-a", "2026-01-01 10:00:00", 2.0, "gamma"),
+            ("a2", "overlap-a", "2026-01-01 10:30:00", 2.0, "gamma"),
+            ("b1", "overlap-b", "2026-01-01 10:05:00", 5.0, "gamma"),
+            ("b2", "overlap-b", "2026-01-01 10:10:00", 5.0, "gamma"),
+            ("c1", "solo", "2026-01-02 12:00:00", 5.0, "beta"),
+            ("c2", "solo", "2026-01-02 12:15:00", 5.0, "beta"),
+        ] {
+            conn.execute("INSERT INTO hands (id, room, game_id, date_time, buy_in, player_count)
+                          VALUES (?1, 'Betclic', ?2, ?3, ?4, 2)", params![id, game, time, buy_in]).unwrap();
+            conn.execute("INSERT INTO player_hands (hand_id, player_name) VALUES (?1, 'alpha'), (?1, ?2)",
+                params![id, opponent]).unwrap();
+        }
+        let all = players_overview(&conn, &PlayersQuery::default()).unwrap();
+        let filtered = |query| players_overview(&conn, &query).unwrap();
+        let first = filtered(PlayersQuery { hero_name: Some("alpha".into()), buy_in: Some(5.0), simultaneous_tables: Some(2), date_to: Some("2026-01-01 23:59:59".into()), ..Default::default() });
+        assert_eq!(first, &all[..2]);
+        assert_eq!(first[1]["total_hands"], 20);
+        assert_eq!(first[1]["total_profit"], 1.5);
+        assert_eq!(first[1]["is_reg_forced"], true);
+        let second = filtered(PlayersQuery { date_from: Some("2026-01-02 12:00:00".into()), date_to: Some("2026-01-02 12:10:00".into()), buy_in: Some(5.0), ..Default::default() });
+        assert_eq!(second, [all[0].clone(), all[2].clone()]);
+        let empty = filtered(PlayersQuery { date_from: Some("2026-01-02 00:00:00".into()), buy_in: Some(2.0), ..Default::default() });
+        assert!(empty.is_empty());
+        let reg = filtered(PlayersQuery { buy_in: Some(2.0), is_reg_filter: Some("reg".into()), ..Default::default() });
+        assert_eq!(reg, [all[1].clone()]);
+    }
+
+    #[test]
     fn restoring_auto_detection_replaces_both_manual_statuses() {
         let (_dir, db) = fixture();
         let conn = db.conn().unwrap();
-        let threshold = REG_HANDS_THRESHOLD;
-        for (hands, expected) in [(threshold - 1, false), (threshold, true)] {
+        for (hands, expected) in [(49, false), (50, true)] {
             conn.execute("UPDATE players SET total_hands = ?1 WHERE id = 1", [hands]).unwrap();
+            conn.execute("INSERT OR IGNORE INTO hands (id, player_count) VALUES ('opener', 3)", []).unwrap();
+            conn.execute("INSERT OR IGNORE INTO player_hands (hand_id, player_name, position) VALUES ('opener', 'alpha', 'BTN')", []).unwrap();
+            use crate::stats::flags::{Flag, FLAGS_VERSION};
+            let (word, mask) = Flag::RfiOpp.location();
+            assert_eq!(word, 0);
+            conn.execute("INSERT OR IGNORE INTO hand_player_flags (hand_id, player_name, flags_version, flags_0)
+                          VALUES ('opener', 'alpha', ?1, ?2)", params![FLAGS_VERSION, mask as i64]).unwrap();
             assert!(set_reg_status(&conn, 1, Some(!expected)).unwrap());
             assert!(set_reg_status(&conn, 1, None).unwrap());
             let players = players_overview(&conn, &PlayersQuery::default()).unwrap();

@@ -1,18 +1,18 @@
 //! Aggregated player records.
 
-use rusqlite::Connection;
+use rusqlite::{named_params, Connection};
 
+use crate::stats::flags::{Flag, FLAGS_VERSION};
+use crate::stats::registry::flag_condition;
 use crate::Result;
 
-/// A player with at least this many hands is flagged as a regular, unless forced otherwise.
-pub const REG_HANDS_THRESHOLD: i64 = 500;
+const REG_MIN_HANDS: i64 = 50;
+const REG_MAX_LIMP_PERCENT: i64 = 5;
 
-/// Recomputes every player's totals from `player_hands` (hands of three players or fewer).
-/// A manual regular flag is never overridden, and a regular stays one.
-/// (The former SQL compared a missing row to 0, so a new player only became a regular on the
-/// second recount; a player not yet known now counts as not forced.)
+/// Recomputes every player's totals and automatic label from imported hands.
 pub fn update_player_stats(conn: &Connection) -> Result<()> {
-    recount(conn, "", &[])
+    recount(conn, "", &[])?;
+    refresh_reg_status(conn, None)
 }
 
 /// Names per statement; keeps the number of bound parameters far below SQLite's limit.
@@ -23,28 +23,22 @@ const NAMES_PER_STATEMENT: usize = 500;
 pub fn update_stats_for_players(conn: &Connection, names: &[String]) -> Result<()> {
     for chunk in names.chunks(NAMES_PER_STATEMENT) {
         // Only `?N` placeholders are generated: the names themselves are always bound.
-        let placeholders = (0..chunk.len()).map(|i| format!("?{}", i + 2)).collect::<Vec<_>>().join(", ");
+        let placeholders = (0..chunk.len()).map(|i| format!("?{}", i + 1)).collect::<Vec<_>>().join(", ");
         recount(conn, &format!("AND ph.player_name IN ({placeholders})"), chunk)?;
     }
-    Ok(())
+    refresh_reg_status(conn, Some(names))
 }
 
 /// `extra_filter` is a fixed fragment built from placeholders only, never from user input.
 fn recount(conn: &Connection, extra_filter: &str, names: &[String]) -> Result<()> {
     let sql = format!(
-        "INSERT INTO players (name, room, total_hands, total_profit, total_ev_profit, is_reg, is_reg_forced, updated_at)
+        "INSERT INTO players (name, room, total_hands, total_profit, total_ev_profit, updated_at)
          SELECT
              ph.player_name,
              (SELECT h.room FROM hands h WHERE h.id = ph.hand_id LIMIT 1) AS room,
              COUNT(*) AS total_hands,
              SUM(ph.net_profit) AS total_profit,
              SUM(ph.net_won_adjusted) AS total_ev_profit,
-             CASE
-                 WHEN COUNT(*) >= ?1 AND COALESCE((SELECT is_reg_forced FROM players p2 WHERE p2.name = ph.player_name), 0) = 0 THEN 1
-                 WHEN (SELECT is_reg FROM players p2 WHERE p2.name = ph.player_name) = 1 THEN 1
-                 ELSE 0
-             END AS is_reg,
-             COALESCE((SELECT is_reg_forced FROM players p2 WHERE p2.name = ph.player_name), 0) AS is_reg_forced,
              CURRENT_TIMESTAMP
          FROM player_hands ph
          JOIN hands h ON ph.hand_id = h.id
@@ -55,13 +49,62 @@ fn recount(conn: &Connection, extra_filter: &str, names: &[String]) -> Result<()
              total_hands = excluded.total_hands,
              total_profit = excluded.total_profit,
              total_ev_profit = excluded.total_ev_profit,
-             is_reg = excluded.is_reg,
-             is_reg_forced = excluded.is_reg_forced,
              updated_at = excluded.updated_at"
     );
-    let mut params: Vec<&dyn rusqlite::ToSql> = vec![&REG_HANDS_THRESHOLD];
-    params.extend(names.iter().map(|n| n as &dyn rusqlite::ToSql));
-    conn.execute(&sql, params.as_slice())?;
+    conn.execute(&sql, rusqlite::params_from_iter(names))?;
+    Ok(())
+}
+
+/// Shared by the automatic label and the displayed button actions.
+pub(super) fn button_opportunity_condition() -> String {
+    let first_in = flag_condition("f", Flag::RfiOpp);
+    format!("h.player_count = 3 AND ph.position = 'BTN' AND f.flags_version = {FLAGS_VERSION} AND {first_in}")
+}
+
+/// Uses all first-in button opportunities in three-handed pots, regardless of stack size.
+pub fn refresh_reg_status(conn: &Connection, names: Option<&[String]>) -> Result<()> {
+    let scope = if names.is_some() {
+        "AND p.name IN (SELECT value FROM json_each(:names))"
+    } else {
+        ""
+    };
+    let opportunity = button_opportunity_condition();
+    let limp = flag_condition("f", Flag::Limp);
+    let sql = format!(
+        "WITH classified AS MATERIALIZED (
+             SELECT p.id, CASE WHEN p.total_hands >= :min_hands THEN EXISTS (
+                 SELECT 1 FROM player_hands ph
+                 JOIN hands h ON h.id = ph.hand_id
+                 JOIN hand_player_flags f ON f.hand_id = ph.hand_id AND f.player_name = ph.player_name
+                 WHERE ph.player_name = p.name AND {opportunity}
+                 GROUP BY ph.player_name
+                 HAVING 100 * SUM({limp}) <= :max_limp * COUNT(*)
+             ) ELSE 0 END AS is_reg
+             FROM players p WHERE COALESCE(p.is_reg_forced, 0) = 0 {scope}
+         )
+         UPDATE players SET is_reg = classified.is_reg
+         FROM classified WHERE players.id = classified.id AND players.is_reg IS NOT classified.is_reg",
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let names = names.map(serde_json::to_string).transpose()?;
+    let changed = match names.as_ref() {
+        Some(names) => stmt.execute(named_params! {
+            ":min_hands": REG_MIN_HANDS, ":max_limp": REG_MAX_LIMP_PERCENT,
+            ":names": names,
+        })?,
+        None => stmt.execute(named_params! {
+            ":min_hands": REG_MIN_HANDS, ":max_limp": REG_MAX_LIMP_PERCENT,
+        })?,
+    };
+    if changed > 0 {
+        invalidate_range_checks(conn)?;
+    }
+    Ok(())
+}
+
+pub(super) fn invalidate_range_checks(conn: &Connection) -> Result<()> {
+    // These are derived rows: their next read will select the correct opponent variant.
+    conn.execute("DELETE FROM hand_range_checks", [])?;
     Ok(())
 }
 
@@ -91,35 +134,66 @@ mod tests {
         .unwrap()
     }
 
-    #[test]
-    fn totals_and_regular_flag() {
-        let dir = tempfile::tempdir().unwrap();
-        let db = Database::open(dir.path().join("a.db")).unwrap();
-        let conn = db.conn().unwrap();
-        add_hands(&conn, "fish", 10, 5.0, 0);
-        add_hands(&conn, "reg", 500, -1.0, 0);
-        update_player_stats(&conn).unwrap();
-        assert_eq!(player(&conn, "fish"), (10, 50.0, 0, 0));
-        assert_eq!(player(&conn, "reg"), (500, -500.0, 1, 0));
+    fn mark_button_sample(conn: &Connection, name: &str, opportunities: usize, limps: usize) {
+        use crate::stats::flags::Flags;
+        for n in 0..opportunities {
+            let id = format!("{name}-{n}");
+            conn.execute("UPDATE player_hands SET position = 'BTN' WHERE hand_id = ?1", [&id]).unwrap();
+            let mut flags = Flags::default();
+            flags.set(Flag::RfiOpp);
+            if n < limps {
+                flags.set(Flag::Limp);
+            }
+            conn.execute(
+                "INSERT OR REPLACE INTO hand_player_flags (hand_id, player_name, flags_version, flags_0)
+                 VALUES (?1, ?2, ?3, ?4)",
+                rusqlite::params![id, name, FLAGS_VERSION, flags.words()[0] as i64],
+            ).unwrap();
+        }
     }
 
     #[test]
-    fn forced_and_sticky_flags_survive_a_recount() {
+    fn auto_classification_uses_total_hands_and_the_exact_button_limp_rate() {
         let dir = tempfile::tempdir().unwrap();
         let db = Database::open(dir.path().join("a.db")).unwrap();
         let conn = db.conn().unwrap();
-        add_hands(&conn, "reg", 500, 1.0, 0);
-        add_hands(&conn, "fish", 20, 1.0, 0);
+        for (name, hands) in [("under", 49), ("at", 50), ("over", 50), ("unknown", 50), ("heads-up", 50)] {
+            add_hands(&conn, name, hands, 2.0, 0);
+        }
+        mark_button_sample(&conn, "under", 20, 0);
+        mark_button_sample(&conn, "at", 20, 1);
+        mark_button_sample(&conn, "over", 20, 2);
+        mark_button_sample(&conn, "heads-up", 20, 0);
+        conn.execute("UPDATE hands SET player_count = 2 WHERE id LIKE 'heads-up-%'", []).unwrap();
         update_player_stats(&conn).unwrap();
+        assert_eq!(player(&conn, "under"), (49, 98.0, 0, 0));
+        assert_eq!(player(&conn, "at"), (50, 100.0, 1, 0));
+        for name in ["over", "unknown", "heads-up"] {
+            assert_eq!(player(&conn, name), (50, 100.0, 0, 0));
+        }
+    }
 
-        // A player manually marked as not a regular stays one even with many hands.
-        conn.execute("UPDATE players SET is_reg = 0, is_reg_forced = 1 WHERE name = 'reg'", []).unwrap();
-        add_hands(&conn, "reg", 10, 1.0, 500);
-        // A regular flag, once set, is kept.
-        conn.execute("UPDATE players SET is_reg = 1 WHERE name = 'fish'", []).unwrap();
+    #[test]
+    fn automatic_labels_are_reversible_but_manual_labels_win() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(dir.path().join("a.db")).unwrap();
+        let conn = db.conn().unwrap();
+        for name in ["automatic", "forced-fish", "forced-reg"] {
+            add_hands(&conn, name, 50, 1.0, 0);
+            mark_button_sample(&conn, name, 20, 0);
+        }
         update_player_stats(&conn).unwrap();
-        assert_eq!(player(&conn, "reg"), (510, 510.0, 0, 1));
-        assert_eq!(player(&conn, "fish").2, 1);
+        conn.execute("UPDATE players SET is_reg = 0, is_reg_forced = 1 WHERE name = 'forced-fish'", []).unwrap();
+        conn.execute("UPDATE players SET is_reg_forced = 1 WHERE name = 'forced-reg'", []).unwrap();
+        mark_button_sample(&conn, "automatic", 20, 2);
+        mark_button_sample(&conn, "forced-reg", 20, 2);
+        update_stats_for_players(&conn, &["automatic".into(), "forced-fish".into(), "forced-reg".into()]).unwrap();
+        assert_eq!(player(&conn, "automatic").2, 0);
+        assert_eq!(player(&conn, "forced-fish"), (50, 50.0, 0, 1));
+        assert_eq!(player(&conn, "forced-reg"), (50, 50.0, 1, 1));
+        mark_button_sample(&conn, "automatic", 20, 1);
+        update_stats_for_players(&conn, &["automatic".into()]).unwrap();
+        assert_eq!(player(&conn, "automatic").2, 1);
     }
 
     #[test]

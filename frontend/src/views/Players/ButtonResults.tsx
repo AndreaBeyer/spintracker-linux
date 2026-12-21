@@ -1,60 +1,56 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ipcService, type ButtonReport, type Json } from '@/services/ipcService'
-import { heroNamesOf } from '@/utils/heroNames'
 import { logError } from '@/utils/log'
 
-export function useButtonReport(players: Json[], hero: string | null, aliases: Json[]) {
-  const opponents = useMemo(() => {
-    const heroes = new Set(heroNamesOf(hero, aliases))
-    return players.filter((player) => !heroes.has(player.name)).map((player): number => player.id)
-  }, [players, hero, aliases])
+export function useButtonReport(players: Json[]) {
+  const ids = useMemo(() => players.map((player): number => player.id), [players])
   const [result, setResult] = useState<{ ids: number[]; data: ButtonReport | null }>()
   useEffect(() => {
-    if (!opponents.length) return
+    if (!ids.length) return
     let cancelled = false
-    ipcService.getButtonReport(opponents).then(({ success, data, error }) => {
+    ipcService.getButtonReport(ids).then(({ success, data, error }) => {
       if (!success || !data) throw new Error(error ?? 'Button report unavailable')
-      if (!cancelled) setResult({ ids: opponents, data })
+      if (!cancelled) setResult({ ids, data })
     }).catch((error: unknown) => {
       if (cancelled) return
       logError('Failed to load button opens', error)
-      setResult({ ids: opponents, data: null })
+      setResult({ ids, data: null })
     })
     return () => { cancelled = true }
-  }, [opponents])
-  return { opponents, report: result?.ids === opponents ? result.data : undefined }
+  }, [ids])
+  return result?.ids === ids ? result.data : undefined
 }
 
+const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 2 })
+
 export function ButtonResults({ id, report }: { id: number; report?: ButtonReport | null }) {
-  const { t, i18n } = useTranslation()
-  const percent = useMemo(() => new Intl.NumberFormat(i18n.language, {
-    style: 'percent', maximumFractionDigits: 2,
-  }), [i18n.language])
+  const { t } = useTranslation()
   if (report === undefined) return t('common.loading')
   if (!report) return t('common.error')
-  if (!report.players[id]) return t('players.insufficient')
+
+  const rates = (sample?: ButtonReport['players'][number][number]['sample']) => {
+    const total = sample?.opportunities ?? 0
+    const format = (count: number) => total ? percent.format(count / total) : '—'
+    const limps = sample?.limps ?? 0
+    const raises = sample?.raises ?? 0
+    return t('players.button_rates', {
+      limpRate: format(limps),
+      raiseRate: format(raises),
+      foldRate: format(total - limps - raises),
+    })
+  }
+  const rooms = report.players[id]
+  if (!rooms?.length) {
+    return <span className="whitespace-nowrap tabular-nums text-gray-300" title={t('players.button_hint')}>{rates()}</span>
+  }
 
   return (
-    <div title={t('players.button_hint', { ...report.rule })} className="space-y-2">
-      {report.players[id].map(({ room, probable, sample }) => (
+    <div title={t('players.button_hint')} className="space-y-2">
+      {rooms.map(({ room, sample }) => (
         <div key={room}>
-          <div className="flex items-center gap-2 whitespace-nowrap">
-            <span>{room}</span>
-            {probable === null && <span>{t('players.insufficient')}</span>}
-            {probable && (
-              <span className="rounded-full bg-primary-500/10 px-2 py-0.5 font-medium text-primary-300">
-                {t('players.probable_recreational')}
-              </span>
-            )}
-          </div>
-          <div className="mt-1 whitespace-nowrap tabular-nums text-gray-300">
-            {sample.opportunities ? t('players.button_counts', {
-              total: sample.opportunities, limps: sample.limps, raises: sample.raises,
-              limpRate: percent.format(sample.limps / sample.opportunities),
-              raiseRate: percent.format(sample.raises / sample.opportunities),
-            }) : t('players.button_empty')}
-          </div>
+          <div className="whitespace-nowrap">{room}</div>
+          <div className="mt-1 whitespace-nowrap tabular-nums text-gray-300">{rates(sample)}</div>
         </div>
       ))}
     </div>

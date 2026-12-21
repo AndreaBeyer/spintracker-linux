@@ -70,9 +70,10 @@ Ce comparatif porte sur [SpinTracker pour Linux 1.6.6](https://github.com/Andrea
 
 - **Statistiques par position :** Comparez les chiffres préflop par position à trois joueurs et en heads-up. Les chiffres postflop et à l’abattage sont regroupés et leur périmètre est indiqué. Le profil et le joueur sélectionnés sont plus lisibles sur fond sombre.
 - **Étiquettes des joueurs :** Rétablissez la détection automatique des réguliers après avoir classé un joueur manuellement.
-- **Ouvertures au bouton :** Consultez les limps et les relances d’ouverture séparément pour chaque salle. Le badge **Récréatif probable** s’affiche à partir de 50 occasions au bouton en pot non ouvert, à trois joueurs et entre 15 et 25 grosses blindes effectives, avec au moins 20 % de limps et plus de limps que de relances. Les folds comptent comme des occasions et les tapis d’ouverture comme des relances. C’est un indicateur d’après-session, pas un jugement sur le niveau du joueur. Il ne modifie pas les étiquettes manuelles.
+- **BTN 3MAX :** Consultez les limps, relances et folds par salle. La colonne et le classement automatique utilisent les mêmes occasions d’ouvrir au bouton à 3 joueurs, sans limite de profondeur.
 
 - **Menus de l’analyse :** Les listes déroulantes de la vue Analyse restent lisibles à l’ouverture sous Linux.
+- Le classement automatique indique Reg à partir de 50 mains au total si le taux de limp d’ouverture au bouton à 3 joueurs est de 5 % ou moins, avec au moins une occasion connue. Sinon le joueur est classé Poisson par défaut. Les tags manuels restent prioritaires.
 
 ### Ranges et replayer
 

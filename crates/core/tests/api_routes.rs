@@ -7,6 +7,7 @@ use std::sync::OnceLock;
 
 use serde_json::{json, Value};
 use spintracker_core::api::Backend;
+use spintracker_core::stats::flags::{Flag, Flags};
 
 fn golden(name: &str) -> Value {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/betclic").join(name);
@@ -45,6 +46,34 @@ fn same(a: &Value, b: &Value) -> bool {
     }
 }
 
+// Keep legacy parity for the response shape and totals, but assert the new label from the hands.
+fn assert_player_response(b: &Backend, response: &Value, mut expected: Value) {
+    let conn = b.database().conn().unwrap();
+    let mut hands = conn.prepare(
+        "SELECT h.player_count, ph.position, f.flags_0, f.flags_1, f.flags_2, f.flags_3
+         FROM player_hands ph JOIN hands h ON h.id = ph.hand_id
+         LEFT JOIN hand_player_flags f ON f.hand_id = ph.hand_id AND f.player_name = ph.player_name
+         WHERE ph.player_name = ?1 AND h.player_count <= 3",
+    ).unwrap();
+    for player in expected["data"].as_array_mut().unwrap() {
+        let name = player["name"].as_str().unwrap();
+        let mut rows = hands.query([name]).unwrap();
+        let (mut total, mut opportunities, mut limps) = (0, 0, 0);
+        while let Some(row) = rows.next().unwrap() {
+            total += 1;
+            if row.get::<_, i64>(0).unwrap() == 3 && row.get::<_, Option<String>>(1).unwrap().as_deref() == Some("BTN") {
+                let flags = Flags::from_words(std::array::from_fn(|i| row.get::<_, Option<i64>>(i + 2).unwrap().unwrap_or_default() as u64));
+                if flags.has(Flag::RfiOpp) {
+                    opportunities += 1;
+                    limps += usize::from(flags.has(Flag::Limp));
+                }
+            }
+        }
+        player["is_reg"] = json!(total >= 50 && opportunities > 0 && limps * 100 <= opportunities * 5);
+    }
+    assert!(same(response, &expected), "player response did not match: {response}");
+}
+
 #[test]
 fn get_routes_read_their_query_string() {
     let b = backend();
@@ -74,7 +103,7 @@ fn get_routes_read_their_query_string() {
 
     assert!(same(&b.handle("GET", "/db/buyins", None).body, &golden("buyins.json")));
     assert!(same(&b.handle("GET", "/db/session-history?limit=50", None).body, &golden("sessions_default.json")));
-    assert!(same(&b.handle("GET", "/db/opponents?heroName=jmenfouu&limit=5", None).body, &golden("opponents.json")));
+    assert_player_response(b, &b.handle("GET", "/db/opponents?heroName=jmenfouu&limit=5", None).body, golden("opponents.json"));
     assert!(same(&b.handle("GET", "/db/tournaments?limit=5", None).body, &golden("tournaments_default.json")));
     assert!(same(
         &b.handle("GET", "/analysis/replayer/01KE0SWZ3MWW23307PVSF796TN?heroName=jmenfouu", None).body,
@@ -102,7 +131,7 @@ fn post_routes_read_their_body() {
 #[test]
 fn the_players_routes_and_the_detailed_stats_answer() {
     let b = backend();
-    assert!(same(&b.handle("GET", "/db/players?limit=5", None).body, &golden("players.json")));
+    assert_player_response(b, &b.handle("GET", "/db/players?limit=5", None).body, golden("players.json"));
     let detailed = b.handle("GET", "/db/detailed-stats", None);
     assert_eq!(detailed.status, 200);
     assert_eq!(detailed.body["data"]["meta"]["players"], 503);

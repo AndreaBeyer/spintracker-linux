@@ -173,6 +173,9 @@ impl Backend {
         if matches!(done, Ok(processed) if processed > 0) {
             custom_store::invalidate_all(&*self.db.conn()?)?;
         }
+        if done.is_ok() {
+            players::refresh_reg_status(&*self.db.conn()?, None)?;
+        }
         let custom = self.custom_stats.recompute();
         self.db.bump_data_version();
         custom?;

@@ -1,13 +1,14 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
-  ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, Crown, Eye, Fish, Loader2, Play, Search, Users, X,
+  ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Crown, Eye, Fish, Loader2, Play, Search, Users, X,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import PlayingCard from '@/components/common/PlayingCard'
 import RoomLogo from '@/components/common/RoomLogo'
 import { ipcService, type Json } from '@/services/ipcService'
-import { useFilterStore } from '@/stores/filterStore'
+import { buyInParam, getDateRangeParams, useFilterStore } from '@/stores/filterStore'
+import { useAppStore } from '@/stores/appStore'
 import { useReplayerStore } from '@/stores/replayerStore'
 import { parseCards } from '@/utils/formatters'
 import { ButtonResults, useButtonReport } from './ButtonResults'
@@ -19,8 +20,6 @@ import { displayPlayerName } from '@/utils/playerName'
 const PAGE_SIZE = 50
 const PLAYER_LIMIT = 1000
 const HANDS_PAGE_SIZE = 20
-// Players with at least this many hands are auto-detected as regulars by the backend.
-const AUTO_REG_MIN_HANDS = 500
 
 type Tab = 'list' | 'aliases'
 type RegFilter = 'all' | 'reg' | 'fish'
@@ -32,6 +31,13 @@ const headCell = 'px-4 py-2.5 text-[11px] font-medium text-gray-500 uppercase tr
 export default function Players() {
   const { t } = useTranslation()
   const heroName = useFilterStore((s) => s.heroName)
+  const buyIn = useFilterStore((s) => s.buyIn)
+  const dateRange = useFilterStore((s) => s.dateRange)
+  const customDateFrom = useFilterStore((s) => s.customDateFrom)
+  const customDateTo = useFilterStore((s) => s.customDateTo)
+  const selectedSession = useFilterStore((s) => s.selectedSession)
+  const simultaneousTables = useFilterStore((s) => s.simultaneousTables)
+  const lastUpdate = useAppStore((s) => s.lastUpdate)
   const openSingleHandReplayer = useReplayerStore((s) => s.openSingleHandReplayer)
 
   const [activeTab, setActiveTab] = useState<Tab>('list')
@@ -39,8 +45,10 @@ export default function Players() {
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [filter, setFilter] = useState<RegFilter>('all')
+  const [ruleHelp, setRuleHelp] = useState<'reg' | 'fish' | null>(null)
   const [updatingId, setUpdatingId] = useState<number | string | null>(null)
   const [page, setPage] = useState(1)
+  const [playersRevision, setPlayersRevision] = useState(0)
 
   const [selectedPlayer, setSelectedPlayer] = useState<Json | null>(null)
   const [playerHands, setPlayerHands] = useState<Json | null>(null)
@@ -49,25 +57,32 @@ export default function Players() {
   const [handsSortBy, setHandsSortBy] = useState('date_desc')
   const [expandedHands, setExpandedHands] = useState<Record<string, boolean>>({})
 
-  const loadPlayers = useCallback(async (regFilter: RegFilter) => {
-    setLoading(true)
-    try {
-      const result = await ipcService.getPlayers({
-        limit: PLAYER_LIMIT,
-        minHands: 1,
-        isRegFilter: regFilter === 'all' ? null : regFilter,
-      })
-      if (result.success) setPlayers(result.data || [])
-    } catch (error) {
-      logError('Failed to load players:', error)
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
   useEffect(() => {
-    void loadPlayers('all')
-  }, [loadPlayers])
+    let cancelled = false
+    const loadPlayers = async () => {
+      setLoading(true)
+      setPage(1)
+      try {
+        const { dateFrom, dateTo } = getDateRangeParams({ dateRange, customDateFrom, customDateTo, selectedSession })
+        const result = await ipcService.getPlayers({
+          limit: PLAYER_LIMIT,
+          minHands: 1,
+          isRegFilter: filter === 'all' ? null : filter,
+          heroName, dateFrom, dateTo, buyIn: buyInParam(buyIn), simultaneousTables,
+        })
+        if (!result.success) throw new Error(result.error ?? 'Player list unavailable')
+        if (!cancelled) setPlayers(result.data || [])
+      } catch (error) {
+        if (cancelled) return
+        setPlayers([])
+        logError('Failed to load players:', error)
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+    void loadPlayers()
+    return () => { cancelled = true }
+  }, [filter, heroName, buyIn, dateRange, customDateFrom, customDateTo, selectedSession, simultaneousTables, lastUpdate, playersRevision])
 
   const filteredPlayers = useMemo(() => {
     if (!searchTerm) return players
@@ -80,25 +95,13 @@ export default function Players() {
     () => filteredPlayers.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
     [filteredPlayers, page],
   )
-  const aliases = useFilterStore((s) => s.aliases)
-  const { report, opponents } = useButtonReport(paginatedPlayers, heroName, aliases)
-
-  const changeFilter = (next: RegFilter) => {
-    setFilter(next)
-    setPage(1)
-    void loadPlayers(next)
-  }
+  const report = useButtonReport(paginatedPlayers)
 
   const updateRegStatus = async (player: Json, isReg: boolean | null) => {
     setUpdatingId(player.id)
     try {
       const result = await ipcService.updatePlayerRegStatus(player.id, isReg)
-      if (result.success) {
-        const effectiveStatus = isReg ?? (player.total_hands >= AUTO_REG_MIN_HANDS)
-        setPlayers((list) => list.map((p) => (
-          p.id === player.id ? { ...p, is_reg: effectiveStatus, is_reg_forced: isReg !== null } : p
-        )))
-      }
+      if (result.success) setPlayersRevision((revision) => revision + 1)
     } catch (error) {
       logError('Failed to update player reg status:', error)
     } finally {
@@ -190,18 +193,46 @@ export default function Players() {
           <div className="flex items-center gap-3">
             <div className="flex gap-1.5 mr-2">
               {(['all', 'reg', 'fish'] as const).map((f) => (
-                <button
-                  key={f}
-                  onClick={() => changeFilter(f)}
-                  className={clsx(
-                    'pill',
-                    filter === f && 'active',
+                <div key={f} className="relative flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => { setRuleHelp(null); setFilter(f) }}
+                    className={clsx('pill', filter === f && 'active')}
+                  >
+                    {f === 'all' && t('players.filter_all')}
+                    {f === 'reg' && <span className="flex items-center gap-1.5"><Crown className="w-3.5 h-3.5 text-primary-500" />{t('players.filter_reg')}</span>}
+                    {f === 'fish' && <span className="flex items-center gap-1.5"><Fish className="w-3.5 h-3.5 text-info" />{t('players.filter_fish')}</span>}
+                  </button>
+                  {f !== 'all' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setRuleHelp((open) => open === f ? null : f)}
+                        onKeyDown={(event) => { if (event.key === 'Escape') setRuleHelp(null) }}
+                        aria-label={t(`players.${f}_rule_label`)}
+                        aria-expanded={ruleHelp === f}
+                        aria-controls={ruleHelp === f ? `player-${f}-rule` : undefined}
+                        title={t(`players.${f}_rule_label`)}
+                        className={clsx(
+                          'rounded-full p-1 transition-colors focus-visible:outline focus-visible:outline-2',
+                          f === 'reg' ? 'text-primary-500 hover:bg-primary-500/10' : 'text-info hover:bg-info/10',
+                        )}
+                      >
+                        <CircleHelp className="h-4 w-4" aria-hidden />
+                      </button>
+                      {ruleHelp === f && (
+                        <div
+                          id={`player-${f}-rule`}
+                          className="absolute right-0 top-full z-30 mt-2 w-72 rounded-lg border border-dark-200 bg-dark-500 p-3 text-xs leading-relaxed text-gray-300 shadow-xl"
+                        >
+                          <p className={clsx('font-semibold', f === 'reg' ? 'text-primary-400' : 'text-info')}>{t(`players.${f}_rule_label`)}</p>
+                          <p className="mt-1">{t(`players.${f}_rule`)}</p>
+                          <p className="mt-2 border-t border-dark-200 pt-2">{t('players.rule_scope')}</p>
+                        </div>
+                      )}
+                    </>
                   )}
-                >
-                  {f === 'all' && t('players.filter_all')}
-                  {f === 'reg' && <span className="flex items-center gap-1.5"><Crown className="w-3.5 h-3.5 text-primary-500" />{t('players.filter_reg')}</span>}
-                  {f === 'fish' && <span className="flex items-center gap-1.5"><Fish className="w-3.5 h-3.5 text-info" />{t('players.filter_fish')}</span>}
-                </button>
+                </div>
               ))}
             </div>
             <div className="relative">
@@ -263,7 +294,7 @@ export default function Players() {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-xs text-gray-400">
-                        {opponents.includes(player.id) && <ButtonResults id={player.id} report={report} />}
+                        <ButtonResults id={player.id} report={report} />
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center">
                         <button
@@ -293,12 +324,14 @@ export default function Players() {
                           >
                             {t('players.manual')}
                           </button>
-                        ) : player.total_hands >= AUTO_REG_MIN_HANDS ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#12332a] text-profit-positive">
-                            <Crown className="w-3 h-3" />{t('common.auto')}
-                          </span>
                         ) : (
-                          <span className="text-xs text-gray-500">-</span>
+                          <span className={clsx(
+                            'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium',
+                            player.is_reg ? 'bg-[#12332a] text-primary-400' : 'bg-[#172a4a] text-info',
+                          )}>
+                            {player.is_reg ? <Crown className="h-3 w-3" aria-hidden /> : <Fish className="h-3 w-3" aria-hidden />}
+                            {t('common.auto')}
+                          </span>
                         )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right">
@@ -309,7 +342,7 @@ export default function Players() {
                           <button
                             onClick={() => void updateRegStatus(player, !player.is_reg)}
                             disabled={updatingId === player.id}
-                            className={clsx('text-xs font-medium transition-colors', player.is_reg ? 'text-primary-500 hover:text-primary-300' : 'text-info hover:text-info')}
+                            className={clsx('text-xs font-medium transition-colors', player.is_reg ? 'text-info hover:text-info' : 'text-primary-500 hover:text-primary-300')}
                             title={player.is_reg ? t('players.mark_fish') : t('players.mark_reg')}
                           >
                             {player.is_reg ? t('players.set_fish') : t('players.set_reg')}

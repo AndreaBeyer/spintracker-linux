@@ -1,7 +1,6 @@
 //! Pure analytical computations (hand evaluation, equity, EV).
 
 pub mod actions;
-pub mod button_open;
 pub mod cards;
 pub(crate) mod concurrency;
 pub mod analytics;
