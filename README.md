@@ -57,6 +57,7 @@ This comparison covers [SpinTracker for Linux 1.6.8](https://github.com/AndreaBe
 
 ### Dashboard and history
 
+- **Delete selected hands:** In **Settings → Database**, filter by poker room, buy-in or date range. Review the matching hand count before confirming. Original files, archives, notes and ranges are kept.
 - **Hourly results:** Play time is estimated from the first to last recorded hand of each tournament. Overlapping tables count once and idle gaps between tournaments are excluded. The dashboard shows the play time used in the hourly figures.
 - **cEV variance:** P10 and P90 estimate the middle 80% of simulated average chip results per tournament, including in the per-hand chart view. Each of 2,000 series samples as many tournaments as the filters select, with replacement. The simulation adds centred differences between actual and EV-adjusted chips to observed cEV. Incomplete samples or samples without variation show N/A. These estimates do not guarantee future results.
 
