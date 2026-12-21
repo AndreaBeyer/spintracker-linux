@@ -6,6 +6,7 @@ import type { AutoImportState } from '@/services/ipcService'
 import { useAutoImportStore } from '@/stores/autoImportStore'
 
 const DOT_STYLE: Record<AutoImportState, string> = {
+  starting: 'animate-pulse bg-gray-500',
   off: 'bg-gray-600',
   nofolder: 'bg-yellow-500',
   watching: 'bg-profit-positive',

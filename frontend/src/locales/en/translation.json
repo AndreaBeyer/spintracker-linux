@@ -145,6 +145,7 @@
     "unibet_hint": "Select the folder where Unibet saves its automatic exports (Documents\\Unibet Poker\\History\\Exports\\Automatic).",
     "betclic_hint": "Export your hand histories from Betclic and save each ZIP directly in the selected folder. SpinTracker also checks this folder at startup.",
     "state": {
+      "starting": "Starting auto-import",
       "off": "Auto-import off",
       "nofolder": "No folder to watch",
       "watching": "Watching",

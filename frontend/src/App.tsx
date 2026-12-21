@@ -38,7 +38,9 @@ export default function App() {
     return initializeUpdates()
   }, [initialize, initializeUpdates])
 
-  useEffect(() => listenAutoImport(), [listenAutoImport])
+  useEffect(() => {
+    if (isInitialized) return listenAutoImport()
+  }, [isInitialized, listenAutoImport])
 
   // The HUD finds the hero at a table from the names the user plays under.
   const aliases = useFilterStore((s) => s.aliases)

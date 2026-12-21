@@ -145,6 +145,7 @@
     "unibet_hint": "Sélectionnez le dossier où Unibet enregistre ses exports automatiques (Documents\\Unibet Poker\\History\\Exports\\Automatic).",
     "betclic_hint": "Exportez vos historiques depuis Betclic et déposez chaque ZIP directement dans le dossier choisi. SpinTracker vérifie aussi ce dossier au démarrage.",
     "state": {
+      "starting": "Initialisation de l’import auto",
       "off": "Import auto désactivé",
       "nofolder": "Aucun dossier à surveiller",
       "watching": "En surveillance",

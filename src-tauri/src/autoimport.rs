@@ -66,6 +66,7 @@ struct Config {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 enum State {
+    Starting,
     Off,
     NoFolder,
     Watching,
@@ -97,7 +98,7 @@ pub struct AutoImportState {
 
 impl Default for AutoImportState {
     fn default() -> Self {
-        Self { sender: Mutex::new(None), status: Arc::new(Mutex::new(Status { state: State::Off, message: None })) }
+        Self { sender: Mutex::new(None), status: Arc::new(Mutex::new(Status { state: State::Starting, message: None })) }
     }
 }
 
@@ -116,11 +117,14 @@ pub fn start(app: &AppHandle) {
     *state.sender.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(tx.clone());
     let status = state.status.clone();
     let app = app.clone();
-    std::thread::Builder::new()
+    if let Err(err) = std::thread::Builder::new()
         .name("auto-import".into())
         .spawn(move || Worker::new(app, tx, rx, status).run())
-        .map_err(|err| log::error!("[auto-import] cannot start the worker: {err}"))
-        .ok();
+    {
+        log::error!("[auto-import] cannot start the worker: {err}");
+        *state.status.lock().unwrap_or_else(std::sync::PoisonError::into_inner) =
+            Status { state: State::Error, message: Some(err.to_string()) };
+    }
 }
 
 /// Stops watching until [`reload`] is called.

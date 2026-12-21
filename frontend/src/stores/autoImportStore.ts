@@ -6,7 +6,10 @@ import { useAppStore } from './appStore'
 /** Hands arrive in bursts while playing: reload the data once the burst is over. */
 const REFRESH_DEBOUNCE_MS = 2000
 
-const IDLE_STATUS: AutoImportStatus = { state: 'off', message: null }
+const INITIAL_STATUS: AutoImportStatus = { state: 'starting', message: null }
+
+let loadRequest = 0
+let statusRevision = 0
 
 interface AutoImportState {
   enabled: boolean
@@ -32,7 +35,7 @@ export const useAutoImportStore = create<AutoImportState>((set, get) => ({
   enabled: false,
   folders: [],
   detected: [],
-  status: IDLE_STATUS,
+  status: INITIAL_STATUS,
   loaded: false,
   archiveFolder: '',
   archiveAuto: false,
@@ -49,13 +52,16 @@ export const useAutoImportStore = create<AutoImportState>((set, get) => ({
   },
 
   load: async () => {
+    const request = ++loadRequest
+    const revision = statusRevision
     const result = await ipcService.getAutoImport()
-    if (!result.success) return
+    if (!result.success || request !== loadRequest) return
     set({
       enabled: result.enabled,
       folders: result.folders,
       detected: result.detected,
-      status: result.status,
+      // A newer event must win over the status in an in-flight reply.
+      ...(revision === statusRevision ? { status: result.status } : {}),
       archiveFolder: result.archiveFolder ?? '',
       archiveAuto: result.archiveAuto ?? false,
       archiveTrashOriginals: result.archiveTrashOriginals ?? false,
@@ -72,11 +78,14 @@ export const useAutoImportStore = create<AutoImportState>((set, get) => ({
   },
 
   listen: () => {
-    void get().load()
     let refreshTimer: ReturnType<typeof setTimeout> | null = null
     const stopProgress = ipcService.onArchiveProgress(archiveProgress => set({ archiveProgress, archiveResult: null }))
     const stopFinished = ipcService.onArchiveFinished(archiveResult => set({ archiveResult, archiveProgress: null }))
-    const stopStatus = ipcService.onAutoImportStatus((status) => set({ status }))
+    // After registration, the snapshot and live events cover both sides of startup.
+    const stopStatus = ipcService.onAutoImportStatus((status) => {
+      statusRevision++
+      set({ status })
+    }, () => void get().load())
     const stopHands = ipcService.onHandsImported(() => {
       if (refreshTimer) clearTimeout(refreshTimer)
       refreshTimer = setTimeout(() => void useAppStore.getState().refreshAll(), REFRESH_DEBOUNCE_MS)

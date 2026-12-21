@@ -37,7 +37,7 @@ export interface ImportProgress extends Partial<ImportCounts> {
   totalHands: number | null
 }
 
-export type AutoImportState = 'off' | 'nofolder' | 'watching' | 'importing' | 'paused' | 'error'
+export type AutoImportState = 'starting' | 'off' | 'nofolder' | 'watching' | 'importing' | 'paused' | 'error'
 
 export interface AutoImportStatus {
   state: AutoImportState
@@ -99,13 +99,18 @@ function query(params: Record<string, unknown>): string {
 
 const enc = encodeURIComponent
 
-function subscribe<T>(event: string, callback: (payload: T) => void): () => void {
+function subscribe<T>(event: string, callback: (payload: T) => void, onReady?: () => void): () => void {
   if (!isTauri) return () => {}
   let unlisten: UnlistenFn | null = null
   let cancelled = false
   listen<T>(event, (e) => callback(e.payload)).then((fn) => {
     if (cancelled) fn()
-    else unlisten = fn
+    else {
+      unlisten = fn
+      onReady?.()
+    }
+  }, (error) => {
+    console.error(`[IPC Error] ${event}:`, error)
   })
   return () => {
     cancelled = true
@@ -270,7 +275,7 @@ export const ipcService = {
   /** The stored statistics are being recomputed (after an update changed their definition). */
   onBackfillProgress: (callback: (progress: BackfillProgress) => void) => subscribe('backfill-progress', callback),
   onHandsImported: (callback: (payload: HandsImported) => void) => subscribe('hands-imported', callback),
-  onAutoImportStatus: (callback: (status: AutoImportStatus) => void) => subscribe('auto-import-status', callback),
+  onAutoImportStatus: (callback: (status: AutoImportStatus) => void, onReady?: () => void) => subscribe('auto-import-status', callback, onReady),
   onHudState: (callback: (state: Json) => void) => subscribe('hud-state', callback),
   /** The HUD settings were saved: a HUD window already open reads them again. */
   onHudSettingsChanged: (callback: () => void) => subscribe('hud-settings-changed', callback),
