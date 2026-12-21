@@ -30,10 +30,6 @@ Sur Linux (amd64), nous recommandons [Unibet Poker Linux](https://github.com/And
 
 Pour l’analyse après session, activez les exports d’historiques au format texte dans Unibet, puis indiquez à SpinTracker le dossier dans lequel le client les enregistre. Vérifiez que le client exporte vos mains avant de vous appuyer sur l’import automatique.
 
-### Alternative avec Wine
-
-[Wine](https://www.winehq.org/about) permet d’exécuter certaines applications Windows directement sous Linux, sans installer Windows. Pour essayer cette solution, installez Wine sur votre distribution puis lancez le programme d’installation Windows de votre salle avec Wine. Avant une session, vérifiez que le logiciel démarre, se met à jour et exporte correctement vos mains.
-
 ## Différences avec la version Windows
 
 Ce comparatif porte sur [SpinTracker pour Linux 1.6.6](https://github.com/AndreaBeyer/spintracker-linux/releases/tag/v1.6.6) et la version originale [SpinTracker pour Windows 1.6.0](https://github.com/florentvdry/spintracker/releases/tag/v1.6.0). Les deux permettent d’analyser ses sessions, de rejouer ses mains et d’étudier ses ranges. Pour les détails techniques, voir le [comparatif complet du code](https://github.com/AndreaBeyer/spintracker-linux/compare/6bc4818...v1.6.6).

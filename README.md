@@ -30,10 +30,6 @@ On Linux (amd64), we recommend [Unibet Poker Linux](https://github.com/AndreaBey
 
 For post-session analysis, enable Unibet’s text hand-history exports, then point SpinTracker at the folder where the client writes them. Check that the client exports your histories before relying on automatic import.
 
-### Alternative with Wine
-
-[Wine](https://www.winehq.org/about) can run some Windows applications directly on Linux without a Windows installation. If you prefer this approach, install Wine for your distribution and try the poker room’s Windows installer. Check that the client launches, updates and exports hands correctly before relying on it for a session.
-
 ## Differences from the Windows version
 
 This comparison covers [SpinTracker for Linux 1.6.6](https://github.com/AndreaBeyer/spintracker-linux/releases/tag/v1.6.6) and the original [SpinTracker for Windows 1.6.0](https://github.com/florentvdry/spintracker/releases/tag/v1.6.0). Both support post-session analysis, hand replay and range study. See the [full source comparison](https://github.com/AndreaBeyer/spintracker-linux/compare/6bc4818...v1.6.6) for technical changes.
