@@ -320,6 +320,7 @@ impl Backend {
                         date_from: r.query_str("dateFrom"),
                         date_to: r.query_str("dateTo"),
                         buy_in: r.query_f64("buyIn"),
+                        buy_ins: parse_filter_list(r.query_str("buyIns").as_deref()),
                         stats_scope: r.query_str("statsScope"),
                         opponent_name: opponent,
                     };
@@ -642,7 +643,9 @@ impl Backend {
                         r.query_str("to").as_deref(),
                         r.query_str("opponent").as_deref(),
                         r.query_str("buyIn").and_then(|v| v.parse::<f64>().ok()),
+                        parse_filter_list(r.query_str("buyIns").as_deref()).as_deref(),
                         r.query_str("simultaneousTables").and_then(|v| v.parse::<usize>().ok()),
+                        parse_filter_list(r.query_str("simultaneousTableCounts").as_deref()).as_deref(),
                     )?)
                 }
                 ("GET", ["adherence", "no-range-hands"]) => {
@@ -658,7 +661,9 @@ impl Backend {
                         r.query_str("to").as_deref(),
                         r.query_str("opponent").as_deref(),
                         r.query_str("buyIn").and_then(|v| v.parse::<f64>().ok()),
+                        parse_filter_list(r.query_str("buyIns").as_deref()).as_deref(),
                         r.query_str("simultaneousTables").and_then(|v| v.parse::<usize>().ok()),
+                        parse_filter_list(r.query_str("simultaneousTableCounts").as_deref()).as_deref(),
                         &format,
                         &hero_position,
                         &line,
@@ -867,13 +872,20 @@ fn q(query: &HashMap<String, String>, key: &str) -> Option<String> {
     query.get(key).filter(|v| !v.is_empty()).cloned()
 }
 
+// An absent list means no list filter; a malformed list matches nothing rather than all stakes.
+fn parse_filter_list<T: std::str::FromStr>(raw: Option<&str>) -> Option<Vec<T>> {
+    raw.map(|value| value.split(',').map(str::parse::<T>).collect::<std::result::Result<Vec<_>, _>>().unwrap_or_default())
+}
+
 fn stats_query_from_query(query: &HashMap<String, String>) -> StatsQuery {
     StatsQuery {
         hero_name: q(query, "heroName"),
         date_from: q(query, "dateFrom"),
         date_to: q(query, "dateTo"),
         simultaneous_tables: query.get("simultaneousTables").and_then(|v| v.parse().ok()),
+        simultaneous_table_counts: parse_filter_list(query.get("simultaneousTableCounts").map(String::as_str)),
         buy_in: query.get("buyIn").and_then(|v| v.parse().ok()),
+        buy_ins: parse_filter_list(query.get("buyIns").map(String::as_str)),
     }
 }
 
@@ -883,7 +895,9 @@ fn chart_query_from_query(query: &HashMap<String, String>) -> ChartQuery {
         date_from: q(query, "dateFrom"),
         date_to: q(query, "dateTo"),
         simultaneous_tables: query.get("simultaneousTables").and_then(|v| v.parse().ok()),
+        simultaneous_table_counts: parse_filter_list(query.get("simultaneousTableCounts").map(String::as_str)),
         buy_in: query.get("buyIn").and_then(|v| v.parse().ok()),
+        buy_ins: parse_filter_list(query.get("buyIns").map(String::as_str)),
         position: q(query, "position"),
     }
 }
@@ -895,6 +909,10 @@ fn hands_query_from_query(query: &HashMap<String, String>) -> HandsQuery {
         date_from: q(query, "dateFrom"),
         date_to: q(query, "dateTo"),
         hero_name: q(query, "heroName"),
+        buy_in: query.get("buyIn").and_then(|v| v.parse().ok()),
+        buy_ins: parse_filter_list(query.get("buyIns").map(String::as_str)),
+        simultaneous_tables: query.get("simultaneousTables").and_then(|v| v.parse().ok()),
+        simultaneous_table_counts: parse_filter_list(query.get("simultaneousTableCounts").map(String::as_str)),
         position: q(query, "position"),
         result: q(query, "result"),
         game_type: q(query, "gameType"),
@@ -911,6 +929,10 @@ fn tournaments_query_from_query(query: &HashMap<String, String>) -> HandsQuery {
         date_from: q(query, "dateFrom"),
         date_to: q(query, "dateTo"),
         hero_name: q(query, "heroName"),
+        buy_in: query.get("buyIn").and_then(|v| v.parse().ok()),
+        buy_ins: parse_filter_list(query.get("buyIns").map(String::as_str)),
+        simultaneous_tables: query.get("simultaneousTables").and_then(|v| v.parse().ok()),
+        simultaneous_table_counts: parse_filter_list(query.get("simultaneousTableCounts").map(String::as_str)),
         sort_by: q(query, "sortBy"),
         ..Default::default()
     }

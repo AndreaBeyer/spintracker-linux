@@ -11,14 +11,14 @@ use rusqlite::{params, Connection, OptionalExtension, ToSql};
 use serde_json::{json, Value};
 
 use crate::engines::actions::stack_in_bb;
-use crate::engines::concurrency::SIX_OR_MORE;
 use crate::engines::range_check::{evaluate, ActionDef, Check, DecisionInput, RangeBook, Status};
 use crate::engines::range_scenarios::{Candidate, DepthRule};
 use crate::repos::hands_query::hero_resolution_sql;
-use crate::repos::stats::{selected_game_keys, GAME_KEYS_IN_CLAUSE};
+use crate::repos::stats::{selected_game_keys, selected_table_buckets, GAME_KEYS_IN_CLAUSE};
 use crate::services::analysis::{hands_for_analysis, opponent_is_reg, regular_players, AnalysisFilters, AnalysisHand};
 use crate::services::user_ranges;
 use crate::Result;
+use crate::repos::buy_in_filter::buy_in_clause;
 
 /// Deviations listed in the detail of a scenario.
 const RECENT_DEVIATIONS: i64 = 20;
@@ -217,14 +217,14 @@ impl Scope {
 
     /// The dashboard's buy-in and simultaneous-table filters: the read joins `hands` and keeps
     /// the checks of the selected games only. `games` holds the keys of the table bucket.
-    fn and_game_filters(mut self, buy_in: Option<f64>, games: Option<&[(String, String)]>) -> Result<Self> {
-        if buy_in.is_none() && games.is_none() {
+    fn and_game_filters(mut self, buy_in: Option<f64>, buy_ins: Option<&[f64]>, games: Option<&[(String, String)]>) -> Result<Self> {
+        if buy_in.is_none() && buy_ins.is_none() && games.is_none() {
             return Ok(self);
         }
         self.join = "JOIN hands h ON h.id = c.hand_id".to_string();
-        if let Some(buy_in) = buy_in {
-            self.clauses.push("h.buy_in = @buyIn".into());
-            self.binds.push(("@buyIn".into(), SqlValue::Real(buy_in)));
+        if let Some((clause, param, value)) = buy_in_clause(buy_in, buy_ins) {
+            self.clauses.push(clause.into());
+            self.binds.push((param.into(), value));
         }
         if let Some(games) = games {
             self.clauses.push(GAME_KEYS_IN_CLAUSE.to_string());
@@ -328,17 +328,17 @@ fn action_json(book: &RangeBook, conn: &Connection, id: i64) -> Value {
 /// Totals, "without a range" lines and the table by scenario. `buy_in` and `tables` are the
 /// dashboard's game filters, `tables` being the simultaneous-table bucket. `hasRanges` says
 /// whether the player recorded any range at all, so a card can hide instead of showing N/A.
-pub fn adherence(conn: &Connection, hero: &str, from: Option<&str>, to: Option<&str>, opponent: Option<&str>, buy_in: Option<f64>, tables: Option<usize>) -> Result<Value> {
+pub fn adherence(conn: &Connection, hero: &str, from: Option<&str>, to: Option<&str>, opponent: Option<&str>, buy_in: Option<f64>, buy_ins: Option<&[f64]>, tables: Option<usize>, table_counts: Option<&[usize]>) -> Result<Value> {
     let book = load_book(conn)?;
-    let games = match tables {
-        Some(bucket @ 1..=SIX_OR_MORE) => Some(selected_game_keys(conn, Some(hero), bucket)?),
+    let games = match selected_table_buckets(tables, table_counts) {
+        Some(buckets) => Some(selected_game_keys(conn, Some(hero), &buckets)?),
         _ => None,
     };
-    let mut scope = Scope::new(hero, from, to).and_game_filters(buy_in, games.as_deref())?;
+    let mut scope = Scope::new(hero, from, to).and_game_filters(buy_in, buy_ins, games.as_deref())?;
     if let Some(clause) = opponent_clause(opponent) {
         scope = scope.and_clause(clause);
     }
-    let period = Scope::new(hero, from, to).and_game_filters(buy_in, games.as_deref())?;
+    let period = Scope::new(hero, from, to).and_game_filters(buy_in, buy_ins, games.as_deref())?;
 
     // Fish and regulars, whatever the opponent filter: they are the switch of the report.
     let mut by_kind = [Tally::default(), Tally::default()];
@@ -489,16 +489,18 @@ pub fn no_range_hands(
     to: Option<&str>,
     opponent: Option<&str>,
     buy_in: Option<f64>,
+    buy_ins: Option<&[f64]>,
     tables: Option<usize>,
+    table_counts: Option<&[usize]>,
     format: &str,
     hero_position: &str,
     line: &str,
 ) -> Result<Value> {
-    let games = match tables {
-        Some(bucket @ 1..=SIX_OR_MORE) => Some(selected_game_keys(conn, Some(hero), bucket)?),
+    let games = match selected_table_buckets(tables, table_counts) {
+        Some(buckets) => Some(selected_game_keys(conn, Some(hero), &buckets)?),
         _ => None,
     };
-    let mut scope = Scope::new(hero, from, to).and_game_filters(buy_in, games.as_deref())?;
+    let mut scope = Scope::new(hero, from, to).and_game_filters(buy_in, buy_ins, games.as_deref())?;
     if let Some(clause) = opponent_clause(opponent) {
         scope = scope.and_clause(clause);
     }
@@ -718,7 +720,7 @@ mod tests {
         assert_eq!(status("h_dev"), ("deviation".to_string(), Some("immediate".to_string())));
         assert_eq!(status("h_none").0, "no_range");
 
-        let summary = adherence(&conn, "Hero", None, None, None, None, None).unwrap();
+        let summary = adherence(&conn, "Hero", None, None, None, None, None, None, None).unwrap();
         assert_eq!((summary["compared"].as_i64(), summary["matches"].as_i64(), summary["deviations"].as_i64(), summary["noRange"].as_i64()), (Some(2), Some(1), Some(1), Some(1)));
         assert_eq!(summary["respect"], 0.5);
         assert_eq!(summary["scenarios"][0]["topDeviation"]["playedImmediate"], "check");
@@ -739,7 +741,7 @@ mod tests {
         range_with(&mut conn, "any", &[("72o", "Check")]);
         insert_hand(&conn, "h1", "7h 2c", "Hero: Checks", "Sb");
         ensure_computed(&mut conn, "Hero").unwrap();
-        let compared = |from: Option<&str>, to: Option<&str>| adherence(&conn, "Hero", from, to, None, None, None).unwrap()["compared"].as_i64();
+        let compared = |from: Option<&str>, to: Option<&str>| adherence(&conn, "Hero", from, to, None, None, None, None, None).unwrap()["compared"].as_i64();
         // The hand was played on 2026-11-10 at 20:00.
         assert_eq!(compared(Some("2026-11-10 00:00:00"), Some("2026-11-10 23:59:59")), Some(1));
         assert_eq!(compared(Some("2026-11-10 20:30:00"), None), Some(0));
@@ -787,7 +789,7 @@ mod tests {
         conn.execute("INSERT INTO players (name, is_reg) VALUES ('Villain', 1)", []).unwrap();
         ensure_computed(&mut conn, "Hero").unwrap();
 
-        let all = adherence(&conn, "Hero", None, None, None, None, None).unwrap();
+        let all = adherence(&conn, "Hero", None, None, None, None, None, None, None).unwrap();
         assert_eq!(all["byOpponent"]["any"]["compared"], 2);
         assert_eq!(all["byOpponent"]["reg"]["compared"], 1, "a hand against a regular counts on its side only");
         assert_eq!(all["byOpponent"]["any"]["matches"], 1);
@@ -796,10 +798,10 @@ mod tests {
         assert_eq!(all["byPosition"][0]["compared"], all["compared"]);
 
         // The switch keeps both sides visible while the rest follows the filter.
-        let fish = adherence(&conn, "Hero", None, None, Some("any"), None, None).unwrap();
+        let fish = adherence(&conn, "Hero", None, None, Some("any"), None, None, None, None).unwrap();
         assert_eq!(fish["compared"], 2);
         assert_eq!(fish["byOpponent"]["reg"]["compared"], 1);
-        let reg = adherence(&conn, "Hero", None, None, Some("reg"), None, None).unwrap();
+        let reg = adherence(&conn, "Hero", None, None, Some("reg"), None, None, None, None).unwrap();
         assert_eq!(reg["compared"], 1);
     }
 
@@ -840,19 +842,21 @@ mod tests {
         ensure_computed(&mut conn, "Hero").unwrap();
 
         let compared = |buy_in: Option<f64>, tables: Option<usize>| {
-            adherence(&conn, "Hero", None, None, None, buy_in, tables).unwrap()["compared"].as_i64()
+            adherence(&conn, "Hero", None, None, None, buy_in, None, tables, None).unwrap()["compared"].as_i64()
         };
         assert_eq!(compared(None, None), Some(8), "no game filter keeps every decision");
         assert_eq!(compared(Some(0.2), None), Some(1), "the buy-in keeps its own decisions only");
         assert_eq!(compared(Some(2.0), None), Some(0), "an unknown buy-in compares nothing");
+        assert_eq!(adherence(&conn, "Hero", None, None, None, None, Some(&[0.2, 1.0, 0.2]), None, None).unwrap()["compared"], 2);
         assert_eq!(compared(None, Some(2)), Some(4), "the overlapping games form the bucket 2");
         assert_eq!(compared(None, Some(1)), Some(2), "the solo game forms the bucket 1");
+        assert_eq!(adherence(&conn, "Hero", None, None, None, None, None, None, Some(&[1, 2, 2])).unwrap()["compared"], 6);
         assert_eq!(compared(None, Some(3)), Some(0), "no game reaches the bucket 3");
         assert_eq!(compared(Some(0.2), Some(2)), Some(0), "the filters combine");
         // The bucket boundaries are ignored like the dashboard ignores them.
         assert_eq!(compared(None, Some(0)), Some(8));
         assert_eq!(compared(None, Some(7)), Some(8));
-        assert_eq!(adherence(&conn, "Hero", None, None, None, None, None).unwrap()["hasRanges"], true);
+        assert_eq!(adherence(&conn, "Hero", None, None, None, None, None, None, None).unwrap()["hasRanges"], true);
     }
 
     #[test]
@@ -860,7 +864,7 @@ mod tests {
         let mut conn = db();
         insert_hand(&conn, "h1", "7h 2c", "Hero: Checks", "Sb");
         ensure_computed(&mut conn, "Hero").unwrap();
-        let summary = adherence(&conn, "Hero", None, None, None, None, None).unwrap();
+        let summary = adherence(&conn, "Hero", None, None, None, None, None, None, None).unwrap();
         assert_eq!(summary["hasRanges"], false);
         assert_eq!(summary["compared"], 0);
         assert_eq!(summary["respect"], Value::Null);
@@ -889,23 +893,23 @@ mod tests {
         }
         ensure_computed(&mut conn, "Hero").unwrap();
 
-        let summary = adherence(&conn, "Hero", None, None, None, None, None).unwrap();
+        let summary = adherence(&conn, "Hero", None, None, None, None, None, None, None).unwrap();
         let line = summary["frequentLines"][0].clone();
         assert_eq!(line["line"], "btn:raise,sb:fold");
         assert_eq!(line["count"], 3);
 
-        let hands = no_range_hands(&conn, "Hero", None, None, None, None, None, "3max", "BB", "btn:raise,sb:fold").unwrap();
+        let hands = no_range_hands(&conn, "Hero", None, None, None, None, None, None, None, "3max", "BB", "btn:raise,sb:fold").unwrap();
         assert_eq!(hands["total"], 3, "the list adds up to the line's count");
         let ids: Vec<&str> = hands["hands"].as_array().unwrap().iter().map(|h| h["handId"].as_str().unwrap()).collect();
         assert!(ids.contains(&"h_none_a") && ids.contains(&"h_none_b") && ids.contains(&"h_none_c"));
         assert!(!ids.contains(&"h_covered"), "the covered hand is not in the no-range group");
 
         // A different line returns nothing.
-        let other = no_range_hands(&conn, "Hero", None, None, None, None, None, "3max", "BB", "btn:fold,sb:call").unwrap();
+        let other = no_range_hands(&conn, "Hero", None, None, None, None, None, None, None, "3max", "BB", "btn:fold,sb:call").unwrap();
         assert_eq!(other["total"], 0);
 
         // The date filter applies.
-        let filtered = no_range_hands(&conn, "Hero", Some("2026-11-11 00:00:00"), None, None, None, None, "3max", "BB", "btn:raise,sb:fold").unwrap();
+        let filtered = no_range_hands(&conn, "Hero", Some("2026-11-11 00:00:00"), None, None, None, None, None, None, "3max", "BB", "btn:raise,sb:fold").unwrap();
         assert_eq!(filtered["total"], 0, "all hands predate the filter");
     }
 }

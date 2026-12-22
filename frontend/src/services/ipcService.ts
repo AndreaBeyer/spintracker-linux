@@ -1,3 +1,5 @@
+import type { TableSelection } from '@/utils/tableSelection'
+import type { BuyInParam } from '@/utils/buyInSelection'
 import type { HandDeletionFilter, HandDeletionPlan } from '@/utils/handDeletion'
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
@@ -98,6 +100,19 @@ function query(params: Record<string, unknown>): string {
   return parts.length ? `?${parts.join('&')}` : ''
 }
 
+function buyInFields(buyIn: BuyInParam | undefined) {
+  return Array.isArray(buyIn) ? { buyIns: buyIn } : { buyIn }
+}
+
+function tableFields(simultaneousTables: TableSelection | undefined) {
+  return Array.isArray(simultaneousTables) ? { simultaneousTableCounts: simultaneousTables } : { simultaneousTables }
+}
+
+function withGameFilters(options: Json): Json {
+  const { buyIn, simultaneousTables, ...rest } = options
+  return { ...rest, ...buyInFields(buyIn), ...tableFields(simultaneousTables) }
+}
+
 const enc = encodeURIComponent
 
 function subscribe<T>(event: string, callback: (payload: T) => void, onReady?: () => void): () => void {
@@ -121,25 +136,25 @@ function subscribe<T>(event: string, callback: (payload: T) => void, onReady?: (
 
 export const ipcService = {
   // Dashboard & stats
-  getDashboardStats: (heroName?: string | null, dateFrom?: string | null, dateTo?: string | null, buyIn?: number | null, simultaneousTables?: number | null) =>
-    backend('GET', `/db/dashboard-stats${query({ heroName, dateFrom, dateTo, buyIn, simultaneousTables, supersede: true })}`),
-  getSessionHistory: (limit = 50, heroName?: string | null, dateFrom?: string | null, dateTo?: string | null, buyIn?: number | null, simultaneousTables?: number | null) =>
-    backend('POST', '/db/session-history?supersede=true', { limit, heroName, dateFrom, dateTo, buyIn, simultaneousTables }),
-  getWinrateChartData: (options: Json = {}) => backend('POST', '/db/winrate-chart', options),
-  getMultiplierStats: (options: Json = {}) => backend('POST', '/db/multiplier-stats', options),
+  getDashboardStats: (heroName?: string | null, dateFrom?: string | null, dateTo?: string | null, buyIn?: BuyInParam, simultaneousTables?: TableSelection) =>
+    backend('GET', `/db/dashboard-stats${query({ heroName, dateFrom, dateTo, ...buyInFields(buyIn), ...tableFields(simultaneousTables), supersede: true })}`),
+  getSessionHistory: (limit = 50, heroName?: string | null, dateFrom?: string | null, dateTo?: string | null, buyIn?: BuyInParam, simultaneousTables?: TableSelection) =>
+    backend('POST', '/db/session-history?supersede=true', { limit, heroName, dateFrom, dateTo, ...buyInFields(buyIn), ...tableFields(simultaneousTables) }),
+  getWinrateChartData: (options: Json = {}) => backend('POST', '/db/winrate-chart', withGameFilters(options)),
+  getMultiplierStats: (options: Json = {}) => backend('POST', '/db/multiplier-stats', withGameFilters(options)),
   getBuyIns: () => backend<number[]>('GET', '/db/buyins'),
   getDetailedStats: (
     heroName?: string | null,
     dateFrom?: string | null,
     dateTo?: string | null,
-    buyIn?: number | null,
+    buyIn?: BuyInParam,
     statsScope: string = 'population',
     opponentName: string | null = null,
-  ) => backend('GET', `/db/detailed-stats${query({ heroName, dateFrom, dateTo, buyIn, statsScope, opponentName })}`),
+  ) => backend('GET', `/db/detailed-stats${query({ heroName, dateFrom, dateTo, ...buyInFields(buyIn), statsScope, opponentName })}`),
 
   // Hands & tournaments
-  getHands: (options: Json = {}) => backend('POST', '/db/hands', options),
-  getTournaments: (options: Json = {}) => backend('POST', '/db/tournaments', options),
+  getHands: (options: Json = {}) => backend('POST', '/db/hands', withGameFilters(options)),
+  getTournaments: (options: Json = {}) => backend('POST', '/db/tournaments', withGameFilters(options)),
   getTournamentHands: (gameId: string | number, heroName?: string | null) =>
     backend('GET', `/db/tournament-hands?gameId=${enc(String(gameId))}${heroName ? `&heroName=${enc(heroName)}` : ''}`),
   getHandDetails: (handId: string | number, heroName: string | null = null) =>
@@ -148,7 +163,7 @@ export const ipcService = {
     backend('GET', `/analysis/replayer/${enc(String(handId))}${query({ heroName })}`),
 
   // Players
-  getPlayers: (options: Json = {}) => backend('POST', '/db/players', options),
+  getPlayers: (options: Json = {}) => backend('POST', '/db/players', withGameFilters(options)),
   getButtonReport: (ids: number[]) => backend<ButtonReport>('POST', '/db/players/button-open', ids),
   getOpponents: (heroName: string | null, limit = 2000) =>
     backend('GET', `/db/opponents?heroName=${enc(heroName ?? '')}&limit=${enc(String(limit))}`),
@@ -185,12 +200,12 @@ export const ipcService = {
   deleteRangeProgram: (id: number) => backend('DELETE', `/ranges/programs/${id}`),
   getRangeSettings: () => backend('GET', '/ranges/settings'),
   saveRangeSettings: (patch: Json) => backend('POST', '/ranges/settings', patch),
-  getRangeAdherence: (heroName: string, from?: string | null, to?: string | null, opponent?: string | null, buyIn?: number | null, simultaneousTables?: number | null) =>
-    backend('GET', `/ranges/adherence${query({ heroName, from, to, opponent, buyIn, simultaneousTables })}`),
+  getRangeAdherence: (heroName: string, from?: string | null, to?: string | null, opponent?: string | null, buyIn?: BuyInParam, simultaneousTables?: TableSelection) =>
+    backend('GET', `/ranges/adherence${query({ heroName, from, to, opponent, ...buyInFields(buyIn), ...tableFields(simultaneousTables) })}`),
   getRangeAdherenceScenario: (scenarioId: number, heroName: string, from?: string | null, to?: string | null) =>
     backend('GET', `/ranges/adherence/${scenarioId}${query({ heroName, from, to })}`),
-  getRangeAdherenceNoRangeHands: (heroName: string, format: string, heroPosition: string, line: string, from?: string | null, to?: string | null, opponent?: string | null, buyIn?: number | null, simultaneousTables?: number | null) =>
-    backend('GET', `/ranges/adherence/no-range-hands${query({ heroName, format, heroPosition, line, from, to, opponent, buyIn, simultaneousTables })}`),
+  getRangeAdherenceNoRangeHands: (heroName: string, format: string, heroPosition: string, line: string, from?: string | null, to?: string | null, opponent?: string | null, buyIn?: BuyInParam, simultaneousTables?: TableSelection) =>
+    backend('GET', `/ranges/adherence/no-range-hands${query({ heroName, format, heroPosition, line, from, to, opponent, ...buyInFields(buyIn), ...tableFields(simultaneousTables) })}`),
   getReview: (heroName?: string | null) => backend('GET', `/ranges/review${query({ heroName })}`),
   getQuizQuestion: (body: Json) => backend('POST', '/ranges/training/question', body),
   checkQuizAnswer: (body: Json) => backend('POST', '/ranges/training/answer', body),

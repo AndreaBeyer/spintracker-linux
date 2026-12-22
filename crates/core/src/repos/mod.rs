@@ -1,6 +1,7 @@
 //! Data access: SQL reads and writes of the application tables.
 
 pub(crate) mod betclic_archives;
+pub(crate) mod buy_in_filter;
 pub mod detailed_stats;
 pub mod hands;
 pub mod hands_query;

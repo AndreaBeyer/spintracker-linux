@@ -148,3 +148,112 @@ fn export_summary_counts_the_hands_the_list_returns() {
     assert_eq!(buckets.iter().map(|x| x["hands"].as_i64().unwrap()).sum::<i64>(), listed);
     assert!(buckets.iter().all(|x| x["day"].as_str().is_some_and(|d| d.len() == 10) && x["bytes"].as_i64().unwrap() > 0));
 }
+
+
+#[test]
+fn multiple_buy_ins_filter_every_global_view_without_duplicate_hands() {
+    let dir = tempfile::tempdir().unwrap();
+    let b = Backend::open(dir.path(), None).unwrap();
+    let conn = b.database().conn().unwrap();
+    conn.execute("INSERT INTO players (name, room, total_hands) VALUES ('Demo Hero', 'Betclic', 3)", []).unwrap();
+    for (index, stake, opponent) in [(0, 0.2, "Cheap"), (1, 1.0, "Excluded"), (2, 5.0, "High")] {
+        let id = format!("hand{index}");
+        conn.execute("INSERT INTO players (name, room, total_hands) VALUES (?1, 'Betclic', 10)", [opponent]).unwrap();
+        conn.execute("INSERT INTO hands (id, game_id, room, date_time, buy_in, prize_pool, multiplier, position, player_count, blinds)
+            VALUES (?1, ?1, 'Betclic', ?2, ?3, ?4, 2, 1, 2, '10/20')",
+            rusqlite::params![id, format!("2026-03-01 10:0{index}:00"), stake, 2.0 * stake]).unwrap();
+        for (name, position) in [("Demo Hero", "BB"), (opponent, "SB")] {
+            conn.execute("INSERT INTO player_hands (hand_id, player_name, position, stack, net_profit, net_won_adjusted)
+                VALUES (?1, ?2, ?3, 500, 100, 40)", rusqlite::params![id, name, position]).unwrap();
+            conn.execute("INSERT INTO hand_player_flags (hand_id, player_name, flags_version, flags_0, flags_1)
+                VALUES (?1, ?2, 1, 0, 0)", rusqlite::params![id, name]).unwrap();
+        }
+    }
+    drop(conn);
+    let params = json!({"heroName":"Demo Hero", "buyIns":[5.0, 0.2, 5.0]});
+    let get = |path: &str| {
+        let res = b.handle("GET", path, None);
+        assert_eq!(res.status, 200, "{path}: {}", res.body);
+        res.body["data"].clone()
+    };
+    let post = |path: &str| {
+        let res = b.handle("POST", path, Some(params.clone()));
+        assert_eq!(res.status, 200, "{path}: {}", res.body);
+        res.body["data"].clone()
+    };
+    let stats = get("/db/dashboard-stats?heroName=Demo%20Hero&buyIns=5%2C0.2%2C5");
+    assert_eq!(stats["total_tournaments"], 2);
+    assert_eq!(stats["total_hands"], 2);
+    assert!((stats["total_buy_ins"].as_f64().unwrap() - 5.2).abs() < 1e-6);
+    assert_eq!(get("/db/dashboard-stats?heroName=Demo%20Hero&buyIn=1")["total_tournaments"], 1);
+    assert_eq!(get("/db/dashboard-stats?heroName=Demo%20Hero")["total_tournaments"], 3);
+    assert_eq!(get("/db/dashboard-stats?heroName=Demo%20Hero&buyIns=bad")["total_tournaments"], 0);
+    assert_eq!(post("/db/session-history")[0]["tournaments"], 2);
+    assert_eq!(post("/db/winrate-chart").as_array().unwrap().len(), 2);
+    assert_eq!(post("/db/multiplier-stats")[0]["totalCount"], 2);
+    assert_eq!(post("/db/tournaments")["total"], 2);
+    assert_eq!(post("/db/hands")["total"], 2);
+    let players = post("/db/players");
+    let names: Vec<_> = players.as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap()).collect();
+    assert!(names.contains(&"Cheap") && names.contains(&"High") && !names.contains(&"Excluded"));
+    assert_eq!(players.as_array().unwrap().iter().find(|p| p["name"] == "Cheap").unwrap()["total_hands"], 10);
+    let detailed = get("/db/detailed-stats?buyIns=0.2%2C5");
+    assert_eq!(detailed["meta"]["player_hands"], 4);
+}
+
+
+#[test]
+fn multiple_table_buckets_combine_before_other_filters_and_exclude_unknown_durations() {
+    let dir = tempfile::tempdir().unwrap();
+    let b = Backend::open(dir.path(), None).unwrap();
+    let conn = b.database().conn().unwrap();
+    conn.execute("INSERT INTO players (name, room) VALUES ('Demo Hero', 'Betclic')", []).unwrap();
+    for (game, start, end, stake) in [
+        ("peak2a", 0, 5, 1.0), ("peak2b", 1, 3, 1.0), ("solo", 6, 8, 0.2),
+        ("peak3a", 10, 20, 5.0), ("peak3b", 11, 19, 1.0), ("peak3c", 12, 18, 5.0),
+        ("unknown", 30, 30, 0.2),
+    ] {
+        conn.execute("INSERT INTO players (name, room, total_hands) VALUES (?1, 'Betclic', 10)", [game]).unwrap();
+        let minutes = if start == end { vec![start] } else { vec![start, end] };
+        for minute in minutes {
+            let hand = format!("{game}-{minute}");
+            conn.execute("INSERT INTO hands (id, game_id, room, date_time, buy_in, prize_pool, multiplier, position, player_count)
+                VALUES (?1, ?2, 'Betclic', ?3, ?4, ?5, 2, 1, 2)",
+                rusqlite::params![hand, game, format!("2026-03-01 10:{minute:02}:00"), stake, 2.0 * stake]).unwrap();
+            for (name, position) in [("Demo Hero", "BB"), (game, "SB")] {
+                conn.execute("INSERT INTO player_hands (hand_id, player_name, position, stack, net_profit, net_won_adjusted)
+                    VALUES (?1, ?2, ?3, 500, 100, 40)", rusqlite::params![hand, name, position]).unwrap();
+            }
+        }
+    }
+    drop(conn);
+    let get = |path: &str| {
+        let res = b.handle("GET", path, None);
+        assert_eq!(res.status, 200, "{path}: {}", res.body);
+        res.body["data"].clone()
+    };
+    let stats = get("/db/dashboard-stats?heroName=Demo%20Hero&simultaneousTableCounts=1%2C3%2C3");
+    assert_eq!(stats["total_tournaments"], 4);
+    assert_eq!(stats["total_hands"], 8);
+    assert_eq!(get("/db/dashboard-stats?heroName=Demo%20Hero&simultaneousTables=2")["total_tournaments"], 2);
+    assert_eq!(get("/db/dashboard-stats?heroName=Demo%20Hero")["total_tournaments"], 7);
+    let stats = get("/db/dashboard-stats?heroName=Demo%20Hero&simultaneousTableCounts=1%2C3&buyIns=0.2%2C5");
+    assert_eq!(stats["total_tournaments"], 3);
+    assert!((stats["total_buy_ins"].as_f64().unwrap() - 10.2).abs() < 1e-6);
+    let params = json!({"heroName":"Demo Hero", "simultaneousTableCounts":[1,3,3],"buyIns":[0.2,5]});
+    let post = |path: &str| {
+        let res = b.handle("POST", path, Some(params.clone()));
+        assert_eq!(res.status, 200, "{path}: {}", res.body);
+        res.body["data"].clone()
+    };
+    assert_eq!(post("/db/session-history")[0]["tournaments"], 3);
+    assert_eq!(post("/db/winrate-chart").as_array().unwrap().len(), 6);
+    assert_eq!(post("/db/multiplier-stats")[0]["totalCount"], 3);
+    let history = post("/db/tournaments");
+    assert_eq!(history["total"], 3);
+    let games: Vec<_> = history["tournaments"].as_array().unwrap().iter().map(|p| p["gameId"].as_str().unwrap()).collect();
+    assert!(games.contains(&"solo") && games.contains(&"peak3a") && games.contains(&"peak3c"));
+    let players = post("/db/players");
+    let names: Vec<_> = players.as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap()).collect();
+    assert!(names.contains(&"solo") && names.contains(&"peak3a") && names.contains(&"peak3c") && !names.contains(&"unknown") && !names.contains(&"peak2a"));
+}

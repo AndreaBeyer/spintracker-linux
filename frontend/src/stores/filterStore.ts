@@ -1,6 +1,9 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { ipcService, type Json } from '@/services/ipcService'
+import type { TableSelection } from '@/utils/tableSelection'
+import type { BuyInSelection } from '@/utils/buyInSelection'
+export { buyInParam } from '@/utils/buyInSelection'
 
 export type DateRange = 'all' | 'today' | 'yesterday' | 'week' | 'month' | 'custom' | 'session'
 
@@ -17,9 +20,9 @@ interface FilterState {
   customDateFrom: string | null
   customDateTo: string | null
   selectedSession: SessionFilter | null
-  simultaneousTables: number | null
-  setSimultaneousTables: (tables: number | null) => void
-  buyIn: string | number
+  simultaneousTables: TableSelection
+  setSimultaneousTables: (tables: TableSelection) => void
+  buyIn: BuyInSelection
   position: string
   result: string
   hasHydrated: boolean
@@ -28,7 +31,7 @@ interface FilterState {
   setDateRange: (range: DateRange) => void
   setCustomDateRange: (from: string | null, to: string | null) => void
   setSelectedSession: (session: SessionFilter | null) => void
-  setBuyIn: (buyIn: string | number) => void
+  setBuyIn: (buyIn: BuyInSelection) => void
   setFilters: (updates: Partial<Omit<FilterState, 'aliases' | 'hasHydrated'>>) => void
   resetFilters: () => void
   fetchAliases: () => Promise<void>
@@ -164,8 +167,4 @@ export const useFilterStore = create<FilterState>()(
 /** Convenience for non-component code: resolves the current range from the store. */
 export function currentDateRange(): DateRangeParams {
   return getDateRangeParams(useFilterStore.getState())
-}
-
-export function buyInParam(buyIn: string | number): number | null {
-  return buyIn === 'all' ? null : Number(buyIn)
 }

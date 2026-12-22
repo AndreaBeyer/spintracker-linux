@@ -48,7 +48,7 @@ fn parse_start(raw: &str) -> NaiveDateTime {
 
 pub fn get_tournaments(conn: &Connection, q: &HandsQuery) -> Result<TournamentsResult> {
     let hero = q.hero_name.as_deref().filter(|h| !h.is_empty());
-    let scope = tournament_scope(conn, hero, &q.date_from, &q.date_to, q.buy_in, q.simultaneous_tables)?;
+    let scope = tournament_scope(conn, hero, &q.date_from, &q.date_to, q.buy_in, q.buy_ins.as_deref(), q.simultaneous_tables, q.simultaneous_table_counts.as_deref())?;
     let sql = format!(
         "SELECT h.game_id, h.room, MIN(h.date_time) as start_time, h.buy_in, h.prize_pool, COUNT(*) as hand_count,
                 SUM(ph.net_profit) as chip_profit, AVG(ph.ev_chips) as avg_cev, MIN(h.player_count) as lowest_players,

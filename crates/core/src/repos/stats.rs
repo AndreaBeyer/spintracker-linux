@@ -15,6 +15,7 @@ use serde_json::{json, Value};
 use super::hands_query::hero_join;
 use crate::engines::concurrency::{table_buckets, SIX_OR_MORE};
 use crate::Result;
+use super::buy_in_filter::buy_in_clause;
 
 /// The hero: the name given, or the player with the most hands whose cards are known.
 pub fn resolve_hero(conn: &Connection, hero_name: Option<&str>) -> Result<Option<String>> {
@@ -48,7 +49,9 @@ pub struct StatsQuery {
     pub date_from: Option<String>,
     pub date_to: Option<String>,
     pub buy_in: Option<f64>,
+    pub buy_ins: Option<Vec<f64>>,
     pub simultaneous_tables: Option<usize>,
+    pub simultaneous_table_counts: Option<Vec<usize>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -58,7 +61,9 @@ pub struct ChartQuery {
     pub date_from: Option<String>,
     pub date_to: Option<String>,
     pub buy_in: Option<f64>,
+    pub buy_ins: Option<Vec<f64>>,
     pub simultaneous_tables: Option<usize>,
+    pub simultaneous_table_counts: Option<Vec<usize>>,
     /// "HU_SB", "3W_BTN"...: table size and seat.
     pub position: Option<String>,
 }
@@ -84,10 +89,12 @@ pub(super) fn tournament_scope(
     from: &Option<String>,
     to: &Option<String>,
     buy_in: Option<f64>,
+    buy_ins: Option<&[f64]>,
     tables: Option<usize>,
+    table_counts: Option<&[usize]>,
 ) -> Result<Scope> {
-    let mut target = scope(hero, non_empty(from), non_empty(to), buy_in, true, &[]);
-    filter_tables(conn, hero, tables, &mut target)?;
+    let mut target = scope(hero, non_empty(from), non_empty(to), buy_in, buy_ins, true, &[]);
+    filter_tables(conn, hero, tables, table_counts, &mut target)?;
     Ok(target)
 }
 
@@ -107,6 +114,7 @@ fn scope(
     date_from: Option<&str>,
     date_to: Option<&str>,
     buy_in: Option<f64>,
+    buy_ins: Option<&[f64]>,
     whole_days: bool,
     extra: &[&str],
 ) -> Scope {
@@ -125,9 +133,9 @@ fn scope(
         let d = if whole_days && !d.contains(' ') { format!("{d} 23:59:59") } else { d.to_string() };
         binds.push(("@dateTo", SqlValue::Text(d)));
     }
-    if let Some(b) = buy_in {
-        clauses.push("h.buy_in = @buyIn".into());
-        binds.push(("@buyIn", SqlValue::Real(b)));
+    if let Some((clause, param, value)) = buy_in_clause(buy_in, buy_ins) {
+        clauses.push(clause.into());
+        binds.push((param, value));
     }
     clauses.extend(extra.iter().map(|c| c.to_string()));
     let hands = if date_from.is_none() && date_to.is_none() { HANDS_COVERED } else { "hands h" };
@@ -368,10 +376,18 @@ fn parse_date_time(raw: &str) -> Option<NaiveDateTime> {
 pub(crate) const GAME_KEYS_IN_CLAUSE: &str = "(COALESCE(h.room, ''), h.game_id) IN
  (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(@games))";
 
-/// The `(room, game_id)` keys of the hero's games whose peak concurrency falls in `bucket`,
+/// The `(room, game_id)` keys of the hero's games whose peak concurrency falls in the selected buckets,
 /// built independently of the visible dates, stakes and seats.
-pub(crate) fn selected_game_keys(conn: &Connection, hero: Option<&str>, bucket: usize) -> Result<Vec<(String, String)>> {
-    let history = scope(hero, None, None, None, false, &["TRIM(h.game_id) != ''"]);
+pub(crate) fn selected_table_buckets(single: Option<usize>, multiple: Option<&[usize]>) -> Option<Vec<usize>> {
+    if let Some(values) = multiple {
+        return Some(values.iter().copied().filter(|v| (1..=SIX_OR_MORE).contains(v)).collect());
+    }
+    single.filter(|v| (1..=SIX_OR_MORE).contains(v)).map(|v| vec![v])
+}
+
+pub(crate) fn selected_game_keys(conn: &Connection, hero: Option<&str>, buckets: &[usize]) -> Result<Vec<(String, String)>> {
+    if buckets.is_empty() { return Ok(Vec::new()); }
+    let history = scope(hero, None, None, None, None, false, &["TRIM(h.game_id) != ''"]);
     let mut stmt = conn.prepare(&format!(
         "SELECT COALESCE(h.room, ''), h.game_id, MIN(h.date_time), MAX(h.date_time)
          FROM {} {} {} GROUP BY COALESCE(h.room, ''), h.game_id",
@@ -390,13 +406,13 @@ pub(crate) fn selected_game_keys(conn: &Connection, hero: Option<&str>, bucket: 
     Ok(keys
         .into_iter()
         .zip(table_buckets(&intervals))
-        .filter_map(|(key, peak)| (peak == bucket).then_some(key))
+        .filter_map(|(key, peak)| buckets.contains(&peak).then_some(key))
         .collect())
 }
 
-fn filter_tables(conn: &Connection, hero: Option<&str>, bucket: Option<usize>, target: &mut Scope) -> Result<()> {
-    let Some(bucket @ 1..=SIX_OR_MORE) = bucket else { return Ok(()) };
-    let selected = selected_game_keys(conn, hero, bucket)?;
+fn filter_tables(conn: &Connection, hero: Option<&str>, bucket: Option<usize>, counts: Option<&[usize]>, target: &mut Scope) -> Result<()> {
+    let Some(buckets) = selected_table_buckets(bucket, counts) else { return Ok(()) };
+    let selected = selected_game_keys(conn, hero, &buckets)?;
     target.where_clause.push_str(&format!(" AND {GAME_KEYS_IN_CLAUSE}"));
     target.binds.push(("@games", SqlValue::Text(serde_json::to_string(&selected)?)));
     Ok(())
@@ -404,8 +420,8 @@ fn filter_tables(conn: &Connection, hero: Option<&str>, bucket: Option<usize>, t
 
 fn sessions(conn: &Connection, q: &StatsQuery) -> Result<Vec<Session>> {
     let hero = resolve_hero(conn, q.hero_name.as_deref())?;
-    let mut scope = scope(hero.as_deref(), non_empty(&q.date_from), non_empty(&q.date_to), q.buy_in, false, &[]);
-    filter_tables(conn, hero.as_deref(), q.simultaneous_tables, &mut scope)?;
+    let mut scope = scope(hero.as_deref(), non_empty(&q.date_from), non_empty(&q.date_to), q.buy_in, q.buy_ins.as_deref(), false, &[]);
+    filter_tables(conn, hero.as_deref(), q.simultaneous_tables, q.simultaneous_table_counts.as_deref(), &mut scope)?;
 
     let sql = format!(
         "SELECT h.date_time, h.room, h.game_id, h.buy_in, h.prize_pool, ph.net_profit, h.player_count, h.multiplier, h.position
@@ -559,8 +575,8 @@ struct EvGroup {
 
 pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
     let hero = resolve_hero(conn, q.hero_name.as_deref())?;
-    let mut scope = scope(hero.as_deref(), non_empty(&q.date_from), non_empty(&q.date_to), q.buy_in, false, &[]);
-    filter_tables(conn, hero.as_deref(), q.simultaneous_tables, &mut scope)?;
+    let mut scope = scope(hero.as_deref(), non_empty(&q.date_from), non_empty(&q.date_to), q.buy_in, q.buy_ins.as_deref(), false, &[]);
+    filter_tables(conn, hero.as_deref(), q.simultaneous_tables, q.simultaneous_table_counts.as_deref(), &mut scope)?;
 
     // One pass over the hero's hands feeds every figure: each extra query would read the whole
     // history again (several seconds on a large one). The blinds' investments are read only for the
@@ -849,8 +865,8 @@ pub fn winrate_chart(conn: &Connection, q: &ChartQuery) -> Result<Vec<Value>> {
             extra.push("ph.position = @pos");
         }
     }
-    let mut scope = scope(hero.as_deref(), non_empty(&q.date_from), non_empty(&q.date_to), q.buy_in, true, &extra);
-    filter_tables(conn, hero.as_deref(), q.simultaneous_tables, &mut scope)?;
+    let mut scope = scope(hero.as_deref(), non_empty(&q.date_from), non_empty(&q.date_to), q.buy_in, q.buy_ins.as_deref(), true, &extra);
+    filter_tables(conn, hero.as_deref(), q.simultaneous_tables, q.simultaneous_table_counts.as_deref(), &mut scope)?;
     if let Some(seat) = seat {
         scope.binds.push(("@pos", SqlValue::Text(seat)));
     }
@@ -978,7 +994,7 @@ pub struct MultiplierStats {
 
 pub fn multiplier_stats(conn: &Connection, q: &StatsQuery) -> Result<Vec<MultiplierStats>> {
     let hero = resolve_hero(conn, q.hero_name.as_deref())?;
-    let scope = tournament_scope(conn, hero.as_deref(), &q.date_from, &q.date_to, q.buy_in, q.simultaneous_tables)?;
+    let scope = tournament_scope(conn, hero.as_deref(), &q.date_from, &q.date_to, q.buy_in, q.buy_ins.as_deref(), q.simultaneous_tables, q.simultaneous_table_counts.as_deref())?;
 
     let mut stmt = conn.prepare(&format!(
         "SELECT multiplier, COUNT(*) as total, SUM(CASE WHEN is_won THEN 1 ELSE 0 END) as wins

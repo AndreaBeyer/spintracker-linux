@@ -1,3 +1,5 @@
+import type { TableSelection } from '@/utils/tableSelection'
+import type { BuyInParam } from '@/utils/buyInSelection'
 import { create } from 'zustand'
 import { ipcService } from '@/services/ipcService'
 import type { DateRangeParams } from '@/stores/filterStore'
@@ -24,7 +26,7 @@ interface RangeAdherenceState {
   /** The dashboard card's own read: its buy-in and table filters apply, both opponent kinds. */
   dashboardSummary: AdherenceSummary | null
   dashboardLoading: boolean
-  loadDashboard: (heroName: string | null, range: DateRangeParams, buyIn: number | null, tables: number | null) => Promise<void>
+  loadDashboard: (heroName: string | null, range: DateRangeParams, buyIn: BuyInParam, tables: TableSelection) => Promise<void>
   /** The hands behind the expanded "without a range" line, and the line key they belong to. */
   noRangeHands: NoRangeHand[] | null
   noRangeHandsKey: string | null

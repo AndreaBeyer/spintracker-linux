@@ -1,5 +1,5 @@
 import { formatImportCounts } from '@/utils/importCounts'
-import { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import clsx from 'clsx'
@@ -8,6 +8,9 @@ import RoomLogo from '@/components/common/RoomLogo'
 import AutoImportIndicator from './AutoImportIndicator'
 import HudSwitch from './HudSwitch'
 import TopNav from './TopNav'
+import BuyInFilter from './BuyInFilter'
+import CompactCheckMenu from './CompactCheckMenu'
+import { selectedTableCounts, TABLE_COUNTS, toggleTableCount } from '@/utils/tableSelection'
 import { ipcService, type ImportProgress, type Json } from '@/services/ipcService'
 import { useHandsStore } from '@/stores/handsStore'
 import { useAppStore } from '@/stores/appStore'
@@ -35,85 +38,27 @@ const menuPanel = 'absolute top-full mt-1.5 z-50 flex flex-col rounded-[10px] bo
 const menuItem = (active: boolean) =>
   clsx('px-3 py-2 text-sm cursor-pointer hover:bg-dark-400 flex items-center justify-between rounded-md', active ? 'bg-primary-500/10 text-primary-400' : 'text-gray-300')
 
-const TABLE_OPTIONS = [null, 1, 2, 3, 4, 5, 6]
-
 function TableFilter() {
   const { t } = useTranslation()
   const value = useFilterStore((state) => state.simultaneousTables)
   const select = useFilterStore((state) => state.setSimultaneousTables)
-  const listId = useId()
-  const [cursor, setCursor] = useState<number | null>(null)
-  const selected = TABLE_OPTIONS.indexOf(value)
-  const label = (count: number | null) =>
-    count === null ? t('dashboard.all_tables') : count === 6 ? t('dashboard.six_plus') : String(count)
-
-  function choose(index: number) {
-    select(TABLE_OPTIONS[index])
-    setCursor(null)
-  }
+  const selected = selectedTableCounts(value)
+  const label = (count: number) => count === 6 ? t('dashboard.six_plus') : String(count)
+  const all = t('dashboard.all_tables')
+  const summary = selected.length ? selected.map(label).join(', ') : all
 
   return (
-    <div className="flex shrink-0 items-center gap-2 whitespace-nowrap" title={t('dashboard.tables_hint')}>
+    <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
       <span className={FILTER_SEPARATOR} />
-      <label htmlFor={listId + '-trigger'} className={FILTER_LABEL}>{t('dashboard.table_count')}</label>
-      <div className="relative">
-        <button
-          id={listId + '-trigger'}
-          type="button"
-          role="combobox"
-          aria-expanded={cursor !== null}
-          aria-controls={cursor !== null ? listId : undefined}
-          aria-activedescendant={cursor !== null ? listId + '-' + cursor : undefined}
-          className="select h-8 w-[76px] rounded-full pl-2 pr-5 text-left text-xs"
-          onClick={(event) => {
-            // WebKit does not focus buttons on mouse clicks by default.
-            event.currentTarget.focus()
-            setCursor(cursor === null ? selected : null)
-          }}
-          onBlur={() => setCursor(null)}
-          onKeyDown={(event) => {
-            const last = TABLE_OPTIONS.length - 1
-            switch (event.key) {
-              case 'ArrowDown': setCursor(cursor === null ? selected : Math.min(last, cursor + 1)); break
-              case 'ArrowUp': setCursor(cursor === null ? selected : Math.max(0, cursor - 1)); break
-              case 'Home': setCursor(0); break
-              case 'End': setCursor(last); break
-              case 'Escape': setCursor(null); break
-              case 'Enter':
-              case ' ':
-                if (cursor === null) setCursor(selected)
-                else choose(cursor)
-                break
-              default: {
-                const match = TABLE_OPTIONS.findIndex((count) => label(count).toLowerCase().startsWith(event.key.toLowerCase()))
-                if (match < 0 || event.ctrlKey || event.metaKey || event.altKey) return
-                if (cursor === null) choose(match)
-                else setCursor(match)
-              }
-            }
-            event.preventDefault()
-          }}
-        >
-          {label(value)}
-        </button>
-        {cursor !== null && (
-          <div id={listId} role="listbox" aria-label={t('dashboard.table_count')} className={clsx(menuPanel, 'left-0 min-w-full w-max p-1')}>
-            {TABLE_OPTIONS.map((count, index) => (
-              <div
-                key={count ?? 'all'}
-                id={listId + '-' + index}
-                role="option"
-                aria-selected={value === count}
-                className={clsx(menuItem(value === count), cursor === index && 'ring-1 ring-inset ring-primary-500/50')}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => choose(index)}
-              >
-                {label(count)}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <span className={FILTER_LABEL} title={t('dashboard.tables_hint')}>{t('dashboard.table_count')}</span>
+      <CompactCheckMenu label={t('dashboard.table_count')} summary={summary} active={selected.length > 0}
+        options={[
+          { key: 'all', label: all, checked: selected.length === 0, checkable: false, onClick: () => select(null) },
+          ...TABLE_COUNTS.map((count) => ({
+            key: count, label: label(count), checked: selected.includes(count),
+            onClick: () => select(toggleTableCount(value, count)),
+          })),
+        ]} />
     </div>
   )
 }
@@ -497,14 +442,7 @@ export default function Header() {
       {!hideFilters && (
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-dark-200 bg-dark-500 px-6 py-2.5">
           <span className={FILTER_LABEL}>{t('header.buy_in')}</span>
-          <button type="button" className={clsx('pill', filters.buyIn === 'all' && 'active')} onClick={() => filters.setBuyIn('all')}>
-            {t('dashboard.filters.all')} Buy-ins
-          </button>
-          {app.availableBuyIns.map((bi) => (
-            <button key={bi} type="button" className={clsx('pill', filters.buyIn === bi.toString() && 'active')} onClick={() => filters.setBuyIn(bi.toString())}>
-              {bi}€
-            </button>
-          ))}
+          <BuyInFilter amounts={app.availableBuyIns} />
 
           <span className={FILTER_SEPARATOR} />
 

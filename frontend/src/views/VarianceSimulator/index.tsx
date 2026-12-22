@@ -153,7 +153,11 @@ export default function VarianceSimulator() {
         return false
       }
       setChipEv((Number(dashboardStats?.avg_chips_ev) || 0).toFixed(1))
-      if (buyInFilterValue) setBuyIn(String(buyInFilterValue))
+      if (typeof buyInFilterValue === 'number') setBuyIn(String(buyInFilterValue))
+      else if (Array.isArray(buyInFilterValue)) {
+        const average = Number(dashboardStats?.total_buy_ins) / tournamentsCount
+        if (Number.isFinite(average) && average > 0) setBuyIn(average.toFixed(2))
+      }
       const chart = await ipcService.getWinrateChartData({ dateFrom, dateTo, heroName, buyIn: buyInFilterValue })
       const perHand: Json[] = chart.success && Array.isArray(chart.data) ? chart.data : []
       setRealCurve(tournamentCurve(perHand.map((item) => Number(item.euro_profit ?? item.euroProfit ?? 0))))

@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 use crate::Result;
+use super::buy_in_filter::buy_in_clause;
 
 /// A multi-selection is a JSON array prefixed with the ASCII unit separator (see heroNames.ts).
 /// The selection stays a single bound parameter, including names with quotes or commas.
@@ -44,7 +45,9 @@ pub const DEFAULT_PAGE_SIZE: i64 = 50;
 pub struct HandsQuery {
     pub multiplier: Option<i32>,
     pub buy_in: Option<f64>,
+    pub buy_ins: Option<Vec<f64>>,
     pub simultaneous_tables: Option<usize>,
+    pub simultaneous_table_counts: Option<Vec<usize>>,
     pub page: i64,
     pub limit: i64,
     pub date_from: Option<String>,
@@ -65,7 +68,9 @@ impl Default for HandsQuery {
         Self {
             multiplier: None,
             buy_in: None,
+            buy_ins: None,
             simultaneous_tables: None,
+            simultaneous_table_counts: None,
             page: 1,
             limit: DEFAULT_PAGE_SIZE,
             date_from: None,
@@ -215,6 +220,10 @@ pub fn get_hands(conn: &Connection, q: &HandsQuery) -> Result<Value> {
     if let Some(d) = non_empty(&q.date_to) {
         clauses.push("h.date_time <= @dateTo".into());
         binds.push(("@dateTo", SqlValue::Text(d.into())));
+    }
+    if let Some((clause, param, value)) = buy_in_clause(q.buy_in, q.buy_ins.as_deref()) {
+        clauses.push(clause.into());
+        binds.push((param, value));
     }
     if let Some(position) = non_empty(&q.position) {
         if position.contains("HU") {

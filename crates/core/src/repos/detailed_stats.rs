@@ -21,6 +21,7 @@ use crate::stats::flags::{Flag, Flags};
 use crate::stats::postflop::StreetCounts;
 use crate::stats::registry::{Denominator, Section, Segment, StatDef, STATS};
 use crate::Result;
+use super::buy_in_filter::buy_in_clause;
 
 /// Hands kept as examples for each figure.
 const MAX_SAMPLE_HANDS: usize = 20;
@@ -33,6 +34,7 @@ pub struct DetailedQuery {
     pub date_from: Option<String>,
     pub date_to: Option<String>,
     pub buy_in: Option<f64>,
+    pub buy_ins: Option<Vec<f64>>,
     /// "population" (default), "reg", "fish" or "player".
     pub stats_scope: Option<String>,
     /// Required by the "player" scope.
@@ -599,9 +601,9 @@ pub fn detailed_stats(conn: &Connection, q: &DetailedQuery) -> Result<Value> {
         filters.push("h.date_time <= @dateTo".into());
         binds.push(("@dateTo", SqlValue::Text(d.into())));
     }
-    if let Some(b) = q.buy_in {
-        filters.push("h.buy_in = @buyIn".into());
-        binds.push(("@buyIn", SqlValue::Real(b)));
+    if let Some((clause, param, value)) = buy_in_clause(q.buy_in, q.buy_ins.as_deref()) {
+        filters.push(clause.into());
+        binds.push((param, value));
     }
     let scope = q.stats_scope.as_deref().unwrap_or("population").trim().to_lowercase();
     let opponent = q.opponent_name.as_deref().map(str::trim).filter(|o| !o.is_empty());

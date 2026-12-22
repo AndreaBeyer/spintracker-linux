@@ -44,6 +44,25 @@ describe('appStore refresh', () => {
     expect(useFilterStore.getState().simultaneousTables).toBeNull()
   })
 
+  it('passes multiple table counts through both shared requests and clears them with all', async () => {
+    useFilterStore.getState().setSimultaneousTables([1, 3])
+    await useAppStore.getState().refreshAll()
+    expect(getDashboardStats.mock.calls[0].at(-1)).toEqual([1, 3])
+    expect(getSessionHistory.mock.calls[0].at(-1)).toEqual([1, 3])
+    useFilterStore.getState().setSimultaneousTables(null)
+    await useAppStore.getState().refreshAll()
+    expect(getDashboardStats.mock.calls.at(-1)?.at(-1)).toBeNull()
+  })
+
+  it('sends the selected buy-ins to dashboard and session requests', async () => {
+    useFilterStore.getState().setBuyIn([0.2, 5])
+    await useAppStore.getState().refreshAll()
+    expect(getDashboardStats.mock.calls[0].at(-2)).toEqual([0.2, 5])
+    expect(getSessionHistory.mock.calls[0].at(-2)).toEqual([0.2, 5])
+    useFilterStore.getState().resetFilters()
+    expect(useFilterStore.getState().buyIn).toBe('all')
+  })
+
   it('clears combined results when the last hero is deselected during a refresh', async () => {
     const stale = deferred<{ success: boolean; data: { total_hands: number } }>()
     getDashboardStats.mockReturnValueOnce(stale.promise)

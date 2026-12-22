@@ -101,7 +101,7 @@ export const useHandsStore = create<HandsState>((set, get) => ({
   loadHandsList: async () => {
     const request = ++handsRequest
     set({ isLoading: true })
-    const { heroName } = useFilterStore.getState()
+    const { heroName, buyIn } = useFilterStore.getState()
     const { dateFrom, dateTo } = currentDateRange()
     const { currentPage, pageSize, filters } = get()
 
@@ -110,6 +110,7 @@ export const useHandsStore = create<HandsState>((set, get) => ({
         page: currentPage,
         limit: pageSize,
         heroName,
+        buyIn: buyInParam(buyIn),
         dateFrom,
         dateTo,
         result: filters.result,

@@ -7,10 +7,10 @@ use serde_json::{json, Value};
 
 use super::players;
 use super::hands_query::hero_resolution_sql;
-use super::stats::{resolve_hero, selected_game_keys, GAME_KEYS_IN_CLAUSE};
-use crate::engines::concurrency::SIX_OR_MORE;
+use super::stats::{resolve_hero, selected_game_keys, selected_table_buckets, GAME_KEYS_IN_CLAUSE};
 use crate::stats::{flags::Flag, registry::flag_condition};
 use crate::Result;
+use super::buy_in_filter::buy_in_clause;
 
 /// Filters of the players overview.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -26,7 +26,9 @@ pub struct PlayersQuery {
     pub date_from: Option<String>,
     pub date_to: Option<String>,
     pub buy_in: Option<f64>,
+    pub buy_ins: Option<Vec<f64>>,
     pub simultaneous_tables: Option<usize>,
+    pub simultaneous_table_counts: Option<Vec<usize>>,
 }
 
 fn player_json(r: &rusqlite::Row) -> rusqlite::Result<Value> {
@@ -74,13 +76,13 @@ pub fn players_overview(conn: &Connection, q: &PlayersQuery) -> Result<Vec<Value
         hands.push("h.date_time <= @dateTo".into());
         binds.push(("@dateTo", SqlValue::Text(to.into())));
     }
-    if let Some(buy_in) = q.buy_in {
-        hands.push("h.buy_in = @buyIn".into());
-        binds.push(("@buyIn", SqlValue::Real(buy_in)));
+    if let Some((clause, param, value)) = buy_in_clause(q.buy_in, q.buy_ins.as_deref()) {
+        hands.push(clause.into());
+        binds.push((param, value));
     }
-    if let Some(bucket @ 1..=SIX_OR_MORE) = q.simultaneous_tables {
+    if let Some(buckets) = selected_table_buckets(q.simultaneous_tables, q.simultaneous_table_counts.as_deref()) {
         let hero = resolve_hero(conn, hero)?;
-        let games = selected_game_keys(conn, hero.as_deref(), bucket)?;
+        let games = selected_game_keys(conn, hero.as_deref(), &buckets)?;
         hands.push(GAME_KEYS_IN_CLAUSE.into());
         binds.push(("@games", SqlValue::Text(serde_json::to_string(&games)?)));
     }
