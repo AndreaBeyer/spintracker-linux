@@ -14,7 +14,7 @@ Le paquet Linux x86-64 est destiné aux distributions récentes basées sur Debi
 
 <a href=".github/demo.png"><img src=".github/demo.png" width="360" alt="Tableau de bord SpinTracker avec des données de démonstration"></a>
 
-Cliquez sur l’aperçu pour afficher l’image en taille réelle.
+Aperçu illustratif avec des buy-ins fictifs de 5 €. Cliquez sur l’aperçu pour afficher l’image en taille réelle.
 
 ## Jouer au poker sous Linux
 

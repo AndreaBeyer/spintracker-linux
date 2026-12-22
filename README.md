@@ -14,7 +14,7 @@ The Linux x86-64 package is intended for recent Debian- and Ubuntu-based distrib
 
 <a href=".github/demo.png"><img src=".github/demo.png" width="360" alt="SpinTracker dashboard with demo data"></a>
 
-Click the preview to open the full-size image.
+Illustrated demo with simulated €5 buy-ins. Click the preview to open the full-size image.
 
 ## Playing poker on Linux
 
