@@ -1,5 +1,17 @@
-import { graphic, type CustomSeriesOption } from 'echarts'
-import type { ChartPoint } from './chartPoints'
+import { graphic, type CustomSeriesOption, type LineSeriesOption } from 'echarts'
+import type { ChartLineKey, ChartPoint } from './chartPoints'
+
+export function singleProfitArea(key: ChartLineKey, shadeGap: boolean): LineSeriesOption['areaStyle'] {
+  if (shadeGap || (key !== 'euroProfit' && key !== 'euroEvProfit')) return undefined
+  const rgb = key === 'euroProfit' ? '16, 185, 129' : '234, 179, 8'
+  const opacity = key === 'euroProfit' ? 0.3 : 0.18
+  return {
+    color: new graphic.LinearGradient(0, 0, 0, 1, [
+      { offset: 0, color: `rgba(${rgb}, ${opacity})` },
+      { offset: 1, color: `rgba(${rgb}, 0)` },
+    ]),
+  }
+}
 
 type Point = [number, number]
 type Segment = { net: [Point, Point]; ev: [Point, Point]; top: 'net' | 'ev' }

@@ -2,6 +2,7 @@ import { TrendingUp, Zap } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import WinrateChart from '@/components/charts/WinrateChart'
+import WinrateChartHeading from '@/components/charts/WinrateChartHeading'
 import Card from '@/components/ui/Card'
 import LoadingOverlay from '@/components/ui/LoadingOverlay'
 import { useAppStore } from '@/stores/appStore'
@@ -210,19 +211,17 @@ export default function Dashboard() {
             </div>
           </LoadingOverlay>
 
-          <div className="mt-5">
-            <h2 className="text-[15px] font-semibold text-gray-100">
-              {t('dashboard.chip_evolution')} <span className="font-normal text-gray-500">· {t('dashboard.profit_ev')}</span>
-            </h2>
-          </div>
           {heroName && stats.total_hands > 0 ? (
             <WinrateChart />
           ) : (
-            <div className="col-span-full row-start-4 flex flex-col items-center justify-center flex-1 min-h-[420px] text-gray-500">
-              <TrendingUp className="w-8 h-8 mb-3 opacity-50" />
-              <p className="font-medium mb-1">{heroName ? t('dashboard.no_data') : t('dashboard.no_hero')}</p>
-              <p className="text-xs">{heroName ? t('dashboard.no_data_chart') : t('dashboard.select_hero_prompt')}</p>
-            </div>
+            <>
+              <WinrateChartHeading />
+              <div className="col-span-full row-start-4 flex flex-col items-center justify-center flex-1 min-h-[420px] text-gray-500">
+                <TrendingUp className="w-8 h-8 mb-3 opacity-50" />
+                <p className="font-medium mb-1">{heroName ? t('dashboard.no_data') : t('dashboard.no_hero')}</p>
+                <p className="text-xs">{heroName ? t('dashboard.no_data_chart') : t('dashboard.select_hero_prompt')}</p>
+              </div>
+            </>
           )}
         </section>
 

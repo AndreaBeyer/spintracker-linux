@@ -1,10 +1,37 @@
 import { init } from 'echarts'
 import { describe, expect, it } from 'vitest'
-import { profitShading, splitProfitSegment } from './profitShading'
+import { profitShading, singleProfitArea, splitProfitSegment } from './profitShading'
 
 const colors = { net: '#3fd49a', ev: '#eab308' }
 
 describe('profit shading', () => {
+  it.each([
+    ['euroProfit', 'rgb(16,185,129)', 0.3],
+    ['euroEvProfit', 'rgb(234,179,8)', 0.18],
+  ] as const)('renders a soft gradient for %s alone', (key, color, opacity) => {
+    const chart = init(null, null, { renderer: 'svg', ssr: true, width: 640, height: 360 })
+    try {
+      chart.setOption({
+        animation: false,
+        xAxis: { type: 'category', data: ['a', 'b', 'c'] },
+        yAxis: { type: 'value' },
+        series: [{ type: 'line', data: [1, 2, 4], areaStyle: singleProfitArea(key, false) }],
+      })
+      const svg = chart.renderToSVGString()
+      expect(svg.replaceAll(' ', '')).toContain(`stop-color="${color}"stop-opacity="${opacity}"`)
+      expect(svg.replaceAll(' ', '')).toContain(`stop-color="${color}"stop-opacity="0"`)
+    } finally {
+      chart.dispose()
+    }
+  })
+
+  it('does not add single-line areas to the shared shading or chip curves', () => {
+    expect(singleProfitArea('euroProfit', true)).toBeUndefined()
+    expect(singleProfitArea('euroEvProfit', true)).toBeUndefined()
+    expect(singleProfitArea('chipsWon', false)).toBeUndefined()
+    expect(singleProfitArea('netExpected', false)).toBeUndefined()
+  })
+
   it('switches both shaded regions at the exact intersection', () => {
     const parts = splitProfitSegment([[0, 30], [40, 10]], [[0, 10], [40, 20]])
     expect(parts.map(({ top }) => top)).toEqual(['ev', 'net'])

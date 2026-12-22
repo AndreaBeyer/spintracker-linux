@@ -9,11 +9,12 @@ import { useAppStore } from '@/stores/appStore'
 import { useChartPrefsStore } from '@/stores/chartPrefsStore'
 import { buyInParam, currentDateRange, useFilterStore } from '@/stores/filterStore'
 import { chartPosition, chartView, type ChartMode, type ChartLineKey, type ChartPoint } from '@/utils/chartPoints'
-import { profitShading } from '@/utils/profitShading'
+import { profitShading, singleProfitArea } from '@/utils/profitShading'
 import { logError } from '@/utils/log'
 import LoadingOverlay from '@/components/ui/LoadingOverlay'
 import ChartSettingsMenu from './ChartSettingsMenu'
 import PositionStat from './PositionStat'
+import WinrateChartHeading from './WinrateChartHeading'
 
 type LineKey = ChartLineKey
 
@@ -143,14 +144,7 @@ export default function WinrateChart() {
         lineStyle: { width: chartMode === 'euro' ? 3 : 2 },
         emphasis: { focus: 'series' as const },
         large: true,
-        ...(key === 'euroProfit' && !shadeGap && {
-          areaStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: 'rgba(16, 185, 129, 0.3)' },
-              { offset: 1, color: 'rgba(16, 185, 129, 0)' },
-            ]),
-          },
-        }),
+        areaStyle: singleProfitArea(key, shadeGap),
       }))
 
     if (shadeGap) {
@@ -267,6 +261,7 @@ export default function WinrateChart() {
 
   return (
     <>
+      <WinrateChartHeading mode={chartMode} />
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <div className="segmented">
           {modeButton('chips', 'CEV (Chips)')}
