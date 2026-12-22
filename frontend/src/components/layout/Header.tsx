@@ -55,7 +55,7 @@ function TableFilter() {
   return (
     <div className="flex shrink-0 items-center gap-2 whitespace-nowrap" title={t('dashboard.tables_hint')}>
       <span className={FILTER_SEPARATOR} />
-      <label htmlFor={listId + '-trigger'} className={FILTER_LABEL}>{t('common.table')}</label>
+      <label htmlFor={listId + '-trigger'} className={FILTER_LABEL}>{t('dashboard.table_count')}</label>
       <div className="relative">
         <button
           id={listId + '-trigger'}
@@ -97,7 +97,7 @@ function TableFilter() {
           {label(value)}
         </button>
         {cursor !== null && (
-          <div id={listId} role="listbox" aria-label={t('common.table')} className={clsx(menuPanel, 'left-0 min-w-full w-max p-1')}>
+          <div id={listId} role="listbox" aria-label={t('dashboard.table_count')} className={clsx(menuPanel, 'left-0 min-w-full w-max p-1')}>
             {TABLE_OPTIONS.map((count, index) => (
               <div
                 key={count ?? 'all'}

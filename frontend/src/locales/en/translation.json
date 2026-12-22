@@ -457,6 +457,7 @@
     "period": "Period"
   },
   "dashboard": {
+    "table_count": "No. of tables",
     "all_tables": "All",
     "six_plus": "6+",
     "tables_hint": "Peak number of active tables during each Spin, including its own. Duration is estimated from the first and last hands before filtering by date or buy-in. Spins with unknown duration appear only under All.",
