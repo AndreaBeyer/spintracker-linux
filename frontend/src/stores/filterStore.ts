@@ -58,6 +58,39 @@ export function customDateOnly(value: string | null): string {
   return value?.split('T')[0] ?? ''
 }
 
+function localDateOnly(date: Date): string {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+function validCustomDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const parsed = new Date(`${value}T12:00:00`)
+  return !Number.isNaN(parsed.getTime()) && localDateOnly(parsed) === value
+}
+
+/** Seed the date inputs with real local dates, never WebKit's empty-input placeholder. */
+export function customPeriodDraft(from: string | null, to: string | null, now = new Date()) {
+  const today = localDateOnly(now)
+  const start = customDateOnly(from)
+  const end = customDateOnly(to)
+  const validStart = validCustomDate(start) ? start : null
+  const validEnd = validCustomDate(end) ? end : null
+  return {
+    from: validStart ?? (validEnd && validEnd < today ? validEnd : today),
+    to: validEnd ?? (validStart && validStart > today ? validStart : today),
+  }
+}
+
+export function validCustomPeriod(from: string, to: string): boolean {
+  return validCustomDate(from) && validCustomDate(to) && from <= to
+}
+
+/** Null is an explicitly disabled bound; an enabled but empty input is invalid. */
+export function validOptionalDateBounds(from: string | null, to: string | null): boolean {
+  return (from === null || validCustomDate(from)) && (to === null || validCustomDate(to))
+    && (from === null || to === null || from <= to)
+}
+
 function customBound(value: string | null, edge: 'start' | 'end'): string | null {
   if (!value) return null
   const local = new Date(`${customDateOnly(value)}T${edge === 'start' ? '00:00:00' : '23:59:59'}`)
@@ -92,8 +125,16 @@ export function getDateRangeParams(
     }
     case 'month':
       return { dateFrom: formatDateTime(new Date(now.getFullYear(), now.getMonth(), 1)), dateTo: null }
-    case 'custom':
-      return { dateFrom: customBound(customDateFrom, 'start'), dateTo: customBound(customDateTo, 'end') }
+    case 'custom': {
+      const dateFrom = customBound(customDateFrom, 'start')
+      const dateTo = customBound(customDateTo, 'end')
+      // Older versions could save an entirely empty custom range. Treat it as today's full day.
+      if (!dateFrom && !dateTo) {
+        const { from, to } = customPeriodDraft(null, null, now)
+        return { dateFrom: customBound(from, 'start'), dateTo: customBound(to, 'end') }
+      }
+      return { dateFrom, dateTo }
+    }
     case 'session':
       return selectedSession
         ? { dateFrom: selectedSession.session_date, dateTo: selectedSession.session_end }

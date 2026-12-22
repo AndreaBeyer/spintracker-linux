@@ -14,7 +14,7 @@ import { selectedTableCounts, TABLE_COUNTS, toggleTableCount } from '@/utils/tab
 import { ipcService, type ImportProgress, type Json } from '@/services/ipcService'
 import { useHandsStore } from '@/stores/handsStore'
 import { useAppStore } from '@/stores/appStore'
-import { customDateOnly, useFilterStore, type DateRange } from '@/stores/filterStore'
+import { customDateOnly, customPeriodDraft, validCustomPeriod, useFilterStore, type DateRange } from '@/stores/filterStore'
 import { useNotificationStore } from '@/stores/notificationStore'
 import { useProgressStore } from '@/stores/progressStore'
 import { useUpdateStore } from '@/stores/updateStore'
@@ -86,8 +86,9 @@ export default function Header() {
   const [heroOpen, setHeroOpen] = useState(false)
   const [dateMenu, setDateMenu] = useState<'session' | 'custom' | null>(null)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
-  const [customFrom, setCustomFrom] = useState(customDateOnly(filters.customDateFrom))
-  const [customTo, setCustomTo] = useState(customDateOnly(filters.customDateTo))
+  const [customFrom, setCustomFrom] = useState(() => customPeriodDraft(filters.customDateFrom, filters.customDateTo).from)
+  const [customTo, setCustomTo] = useState(() => customPeriodDraft(filters.customDateFrom, filters.customDateTo).to)
+  const validPeriod = validCustomPeriod(customFrom, customTo)
 
   const unreadCount = notifications.history.filter((n) => !n.read).length
 
@@ -105,11 +106,6 @@ export default function Header() {
   useEffect(() => {
     if (app.isInitialized) void loadPlayers()
   }, [app.isInitialized, app.lastUpdate, loadPlayers])
-
-  useEffect(() => {
-    setCustomFrom(customDateOnly(filters.customDateFrom))
-    setCustomTo(customDateOnly(filters.customDateTo))
-  }, [filters.customDateFrom, filters.customDateTo])
 
   const heroAlias = filters.aliases.find((alias) => alias.name === filters.heroName)
   const selectedNames = useMemo<string[]>(
@@ -159,7 +155,12 @@ export default function Header() {
 
   const customLabel = (() => {
     const fmt = (value: string | null) => value ? customDateOnly(value).split('-').reverse().join('/') : '...'
-    return filters.dateRange === 'custom' ? `${fmt(filters.customDateFrom)} - ${fmt(filters.customDateTo)}` : t('common.custom')
+    if (filters.dateRange !== 'custom') return t('common.custom')
+    if (!filters.customDateFrom && !filters.customDateTo) {
+      const { from, to } = customPeriodDraft(null, null)
+      return `${fmt(from)} - ${fmt(to)}`
+    }
+    return `${fmt(filters.customDateFrom)} - ${fmt(filters.customDateTo)}`
   })()
 
   const sessionLabel = (() => {
@@ -217,7 +218,18 @@ export default function Header() {
     notifications.addNotification({ type: 'info', message: t('header.data_refreshed') })
   }
 
-  const toggleDateMenu = (menu: 'session' | 'custom') => setDateMenu(dateMenu === menu ? null : menu)
+  const toggleDateMenu = (menu: 'session' | 'custom') => {
+    if (dateMenu === menu) {
+      setDateMenu(null)
+      return
+    }
+    if (menu === 'custom') {
+      const { from, to } = customPeriodDraft(filters.customDateFrom, filters.customDateTo)
+      setCustomFrom(from)
+      setCustomTo(to)
+    }
+    setDateMenu(menu)
+  }
 
   return (
     <>
@@ -507,15 +519,22 @@ export default function Header() {
                 <div className={clsx(menuPanel, 'left-0 w-72 p-3 space-y-2')}>
                   <div>
                     <label className="text-xs text-gray-400 block mb-1">{t('common.from')}</label>
-                    <input type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} className="w-full bg-dark-400 border border-dark-200 rounded px-2 py-1 text-xs text-gray-200" />
+                    <input type="date" required max={customTo || undefined} value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} className="w-full bg-dark-400 border border-dark-200 rounded px-2 py-1 text-xs text-gray-200" />
                   </div>
                   <div>
                     <label className="text-xs text-gray-400 block mb-1">{t('common.to')}</label>
-                    <input type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)} className="w-full bg-dark-400 border border-dark-200 rounded px-2 py-1 text-xs text-gray-200" />
+                    <input type="date" required min={customFrom || undefined} value={customTo} onChange={(e) => setCustomTo(e.target.value)} className="w-full bg-dark-400 border border-dark-200 rounded px-2 py-1 text-xs text-gray-200" />
                   </div>
+                  {!validPeriod && <p className="text-xs text-profit-negative">{t('header.invalid_custom_period')}</p>}
                   <button
-                    className="btn-primary w-full"
-                    onClick={() => { filters.setCustomDateRange(customFrom || null, customTo || null); setDateMenu(null) }}
+                    type="button"
+                    className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed"
+                    disabled={!validPeriod}
+                    onClick={() => {
+                      if (!validPeriod) return
+                      filters.setCustomDateRange(customFrom, customTo)
+                      setDateMenu(null)
+                    }}
                   >
                     {t('common.apply')}
                   </button>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { ipcService } from '@/services/ipcService'
+import { customPeriodDraft, validOptionalDateBounds } from '@/stores/filterStore'
 import { logError } from '@/utils/log'
 import { DELETE_ROOMS, type DeleteRoom, type HandDeletionPlan } from '@/utils/handDeletion'
 
@@ -15,13 +16,14 @@ export default function ScopedDeleteDialog({ onClose, onDeleted }: {
   const { t, i18n } = useTranslation()
   const [room, setRoom] = useState<DeleteRoom | ''>('')
   const [buyIn, setBuyIn] = useState('')
-  const [dateFrom, setDateFrom] = useState('')
-  const [dateTo, setDateTo] = useState('')
+  const [dateFrom, setDateFrom] = useState<string | null>(null)
+  const [dateTo, setDateTo] = useState<string | null>(null)
   const [buyIns, setBuyIns] = useState<number[] | null>(null)
   const [plan, setPlan] = useState<HandDeletionPlan | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const valid = Boolean(room || buyIn !== '' || dateFrom || dateTo) && !(dateFrom && dateTo && dateFrom > dateTo)
+  const datesValid = validOptionalDateBounds(dateFrom, dateTo)
+  const valid = Boolean(room || buyIn !== '' || dateFrom !== null || dateTo !== null) && datesValid
   const currency = new Intl.NumberFormat(i18n.language, { style: 'currency', currency: 'EUR' })
   const number = new Intl.NumberFormat(i18n.language)
 
@@ -54,8 +56,8 @@ export default function ScopedDeleteDialog({ onClose, onDeleted }: {
       const result = await ipcService.previewHandDeletion({
         room: room || null,
         buyInCents: buyIn === '' ? null : Number(buyIn),
-        dateFrom: dateFrom || null,
-        dateTo: dateTo || null,
+        dateFrom,
+        dateTo,
       })
       if (result.success && result.data) {
         if (result.data.hands > 0) setPlan(result.data)
@@ -109,15 +111,34 @@ export default function ScopedDeleteDialog({ onClose, onDeleted }: {
               {buyIns?.map((cents) => <option key={cents} value={cents}>{currency.format(cents / 100)}</option>)}
             </select>
           </label>
-          <label className="space-y-1">
-            <span>{t(`${key}.date_from`)}</span>
-            <input className="select w-full" type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} />
-          </label>
-          <label className="space-y-1">
-            <span>{t(`${key}.date_to`)}</span>
-            <input className="select w-full" type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} />
-          </label>
+          <div className="space-y-1">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" className="accent-primary-500" checked={dateFrom !== null}
+                onChange={(event) => setDateFrom(event.target.checked ? customPeriodDraft(null, dateTo).from : null)} />
+              <span>{t(`${key}.date_from`)}</span>
+            </label>
+            {dateFrom !== null ? (
+              <input className="select w-full" type="date" required aria-label={t(`${key}.date_from`)}
+                value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} />
+            ) : (
+              <div className="flex h-[32px] items-center rounded-md border border-dark-200 bg-dark-400 px-3 text-gray-500">{t(`${key}.date_unset`)}</div>
+            )}
+          </div>
+          <div className="space-y-1">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" className="accent-primary-500" checked={dateTo !== null}
+                onChange={(event) => setDateTo(event.target.checked ? customPeriodDraft(dateFrom, null).to : null)} />
+              <span>{t(`${key}.date_to`)}</span>
+            </label>
+            {dateTo !== null ? (
+              <input className="select w-full" type="date" required aria-label={t(`${key}.date_to`)}
+                value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} />
+            ) : (
+              <div className="flex h-[32px] items-center rounded-md border border-dark-200 bg-dark-400 px-3 text-gray-500">{t(`${key}.date_unset`)}</div>
+            )}
+          </div>
         </fieldset>
+        {!datesValid && <p className="mt-4 text-sm text-profit-negative" role="alert">{t(`${key}.invalid_dates`)}</p>}
         {plan && <p className="mt-4 text-sm text-gray-100" role="status">{t(`${key}.confirmation`, { hands: number.format(plan.hands) })}</p>}
         {error && <p className="mt-4 text-sm text-profit-negative" role="alert">{error}</p>}
         <div className="mt-5 flex flex-wrap justify-end gap-3">
