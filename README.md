@@ -38,7 +38,7 @@ For post-session analysis, enable Unibet’s text hand-history exports, then poi
 
 ## Differences from the Windows version
 
-This comparison covers [SpinTracker for Linux 1.6.9](https://github.com/AndreaBeyer/spintracker-linux/releases/tag/v1.6.9) and the original [SpinTracker for Windows 1.6.0](https://github.com/florentvdry/spintracker/releases/tag/v1.6.0). Both support post-session analysis, hand replay and range study. See the [full source comparison](https://github.com/AndreaBeyer/spintracker-linux/compare/6bc4818...v1.6.9) for technical changes.
+This comparison covers [SpinTracker for Linux 1.6.10](https://github.com/AndreaBeyer/spintracker-linux/releases/tag/v1.6.10) and the original [SpinTracker for Windows 1.6.0](https://github.com/florentvdry/spintracker/releases/tag/v1.6.0). Both support post-session analysis, hand replay and range study. See the [full source comparison](https://github.com/AndreaBeyer/spintracker-linux/compare/6bc4818...v1.6.10) for technical changes.
 
 ### Installation and Linux support
 
