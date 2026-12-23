@@ -38,14 +38,14 @@ Pour l’analyse après session, activez les exports d’historiques au format t
 
 ## Différences avec la version Windows
 
-Ce comparatif porte sur [SpinTracker pour Linux 1.6.10](https://github.com/AndreaBeyer/spintracker-linux/releases/tag/v1.6.10) et la version originale [SpinTracker pour Windows 1.6.0](https://github.com/florentvdry/spintracker/releases/tag/v1.6.0). Les deux permettent d’analyser ses sessions, de rejouer ses mains et d’étudier ses ranges. Pour les détails techniques, voir le [comparatif complet du code](https://github.com/AndreaBeyer/spintracker-linux/compare/6bc4818...v1.6.10).
+Ce comparatif porte sur [SpinTracker pour Linux 1.6.11](https://github.com/AndreaBeyer/spintracker-linux/releases/tag/v1.6.11) et la version originale [SpinTracker pour Windows 1.6.0](https://github.com/florentvdry/spintracker/releases/tag/v1.6.0). Les deux permettent d’analyser ses sessions, de rejouer ses mains et d’étudier ses ranges. Pour les détails techniques, voir le [comparatif complet du code](https://github.com/AndreaBeyer/spintracker-linux/compare/6bc4818...v1.6.11).
 
 ### Installation et prise en charge de Linux
 
 - **Application et paquet Linux natifs :** SpinTracker utilise WebKitGTK et se distribue en `.deb` pour Linux x86-64. La version d’origine utilise WebView2 et un installateur NSIS sous Windows. SpinTracker Linux n’a besoin ni de Wine ni d’une machine virtuelle Windows.
 - **Mises à jour signées :** La version Linux vérifie la dernière release stable de ce fork au démarrage et dans **Paramètres → À propos**. Elle contrôle la signature du paquet et la version signée. La version Windows utilise son propre canal de mise à jour. Sous Linux, si une recherche manuelle échoue, l’application ouvre la page des releases du fork.
 - **HUD en temps réel :** Sous Linux, l’onglet et l’interrupteur HUD sont masqués. Restaurer une vue HUD enregistrée ou ouvrir son adresse renvoie au tableau de bord. La version Windows d’origine prend en charge le HUD en direct sur Winamax et Unibet.
-- **Identité visuelle Linux :** Le pingouin Tux distingue le fork dans l’icône, la barre de navigation et l’écran de démarrage. Cet écran reste visible au moins une seconde. La page **À propos** crédite le projet d’origine et le portage Linux.
+- **Identité visuelle Linux :** Une toupie modernisée distingue le fork Linux dans l’icône, la barre de navigation, l’écran de démarrage et le replayer. Cet écran reste visible au moins une seconde. La page **À propos** crédite le projet d’origine et le portage Linux.
 
 ### Import et comptes
 

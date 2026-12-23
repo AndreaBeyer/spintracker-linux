@@ -38,14 +38,14 @@ For post-session analysis, enable Unibet’s text hand-history exports, then poi
 
 ## Differences from the Windows version
 
-This comparison covers [SpinTracker for Linux 1.6.10](https://github.com/AndreaBeyer/spintracker-linux/releases/tag/v1.6.10) and the original [SpinTracker for Windows 1.6.0](https://github.com/florentvdry/spintracker/releases/tag/v1.6.0). Both support post-session analysis, hand replay and range study. See the [full source comparison](https://github.com/AndreaBeyer/spintracker-linux/compare/6bc4818...v1.6.10) for technical changes.
+This comparison covers [SpinTracker for Linux 1.6.11](https://github.com/AndreaBeyer/spintracker-linux/releases/tag/v1.6.11) and the original [SpinTracker for Windows 1.6.0](https://github.com/florentvdry/spintracker/releases/tag/v1.6.0). Both support post-session analysis, hand replay and range study. See the [full source comparison](https://github.com/AndreaBeyer/spintracker-linux/compare/6bc4818...v1.6.11) for technical changes.
 
 ### Installation and Linux support
 
 - **Native Linux app and package:** SpinTracker uses WebKitGTK and ships as a `.deb` for x86-64 Linux. The Windows original uses WebView2 and an NSIS installer. Linux does not need Wine or a Windows VM to run SpinTracker.
 - **Signed updates:** The Linux app checks this fork’s latest stable GitHub release at startup and in **Settings → About**. It verifies the package signature and signed version. The Windows original uses its own updater feed. On Linux, a failed manual check opens the fork’s releases page.
 - **Live HUD:** Linux hides both the HUD tab and its on/off control. Restoring a saved HUD view or opening its route takes you to the dashboard. The Windows original supports the live HUD on Winamax and Unibet.
-- **Linux branding:** A Tux badge identifies the fork in the app icon, navigation bar and startup screen. The splash screen stays visible for at least one second, and **About** credits both the original project and the Linux port.
+- **Linux branding:** A modern spinning-top icon identifies the Linux fork in the app icon, navigation bar, startup screen and replayer. The splash screen stays visible for at least one second, and **About** credits both the original project and the Linux port.
 
 ### Import and accounts
 
