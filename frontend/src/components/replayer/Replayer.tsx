@@ -100,13 +100,16 @@ export default function Replayer() {
           </div>
         )}
 
-        {store.handQueue.length > 1 && (
-          <div className="queue-card">
-            <button className="icon-button" disabled={store.queueIndex === 0} onClick={() => void store.prevHand()}><ChevronLeft size={18} /></button>
-            <span>{t('replayer.hand_of', { current: store.queueIndex + 1, total: store.handQueue.length })}</span>
-            <button className="icon-button" disabled={store.queueIndex >= store.handQueue.length - 1} onClick={() => void store.nextHand()}><ChevronRight size={18} /></button>
-          </div>
-        )}
+        <div className="replayer-header-center">
+          {store.handQueue.length > 1 && (
+            <div className="queue-card">
+              <button className="icon-button" disabled={store.queueIndex === 0} onClick={() => void store.prevHand()}><ChevronLeft size={18} /></button>
+              <span>{t('replayer.hand_of', { current: store.queueIndex + 1, total: store.handQueue.length })}</span>
+              <button className="icon-button" disabled={store.queueIndex >= store.handQueue.length - 1} onClick={() => void store.nextHand()}><ChevronRight size={18} /></button>
+            </div>
+          )}
+          {handData && <div className="street-pill">{store.street}</div>}
+        </div>
 
         <button className={clsx('log-toggle', showLogs && 'active')} onClick={() => setShowLogs(!showLogs)}>
           <List size={18} />
