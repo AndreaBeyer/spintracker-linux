@@ -54,6 +54,19 @@ describe('replayer store', () => {
     expect(selectCurrentAction(state())).toMatchObject({ type: 'PostBB' })
   })
 
+  it('changes reveal preference without altering the recorded hand or playback', () => {
+    expect(state().showKnownCards).toBe(false)
+    const { handData, players, currentIndex } = state()
+    state().setShowKnownCards(true)
+    expect(state().showKnownCards).toBe(true)
+    expect(state().handData).toBe(handData)
+    expect(state().players).toBe(players)
+    expect(state().currentIndex).toBe(currentIndex)
+    state().resetTable()
+    expect(state().showKnownCards).toBe(true)
+    state().setShowKnownCards(false)
+  })
+
   it('counts every action after the blinds and the deal as a step', () => {
     expect(selectTotalActions(state())).toBe(7)
   })

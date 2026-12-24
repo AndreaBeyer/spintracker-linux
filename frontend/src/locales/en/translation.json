@@ -1067,6 +1067,8 @@
     "empty_title": "Select a hand to start the replayer",
     "empty_text": "Names, stacks and actions stay visible on desktop, tablet and mobile.",
     "folded": "Folded",
+    "known_cards": "Known cards",
+    "known_cards_hint": "Reveal only cards recorded in the hand history, even before showdown.",
     "display_mode": "Display mode",
     "speed": "Speed",
     "options": "Options",

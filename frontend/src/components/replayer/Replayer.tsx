@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChevronLeft, ChevronRight, Copy, FastForward, List, Pause, Play, Rewind, SkipBack, SkipForward, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Copy, Eye, FastForward, List, Pause, Play, Rewind, SkipBack, SkipForward, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import type { Json } from '@/services/ipcService'
@@ -223,7 +223,11 @@ export default function Replayer() {
           </div>
 
           <div className="toggle-group" aria-label={t('replayer.options')}>
-            <button className={clsx(store.showFoldedPlayers && 'active')} onClick={() => store.setShowFoldedPlayers(!store.showFoldedPlayers)}>
+            <button type="button" className={clsx(store.showKnownCards && 'active')} aria-pressed={store.showKnownCards} title={t('replayer.known_cards_hint')} onClick={() => store.setShowKnownCards(!store.showKnownCards)}>
+              <Eye size={14} aria-hidden="true" />
+              {t('replayer.known_cards')}
+            </button>
+            <button type="button" className={clsx(store.showFoldedPlayers && 'active')} aria-pressed={store.showFoldedPlayers} onClick={() => store.setShowFoldedPlayers(!store.showFoldedPlayers)}>
               <span className="toggle-icon">👥</span>
               {t('replayer.folded')}
             </button>

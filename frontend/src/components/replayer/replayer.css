@@ -894,6 +894,7 @@
 
 .controls-row {
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
@@ -934,6 +935,7 @@
   font-weight: 950;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
 .toggle-group button {

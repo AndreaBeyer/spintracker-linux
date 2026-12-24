@@ -161,6 +161,7 @@ interface ReplayerState extends TableSnapshot {
   heroName: string | null
   viewMode: ReplayerViewMode
   showFoldedPlayers: boolean
+  showKnownCards: boolean
 
   totalActions: () => number
   currentAction: () => Json | null
@@ -180,6 +181,7 @@ interface ReplayerState extends TableSnapshot {
   setSpeed: (ms: number) => void
   setViewMode: (mode: ReplayerViewMode) => void
   setShowFoldedPlayers: (show: boolean) => void
+  setShowKnownCards: (show: boolean) => void
   nextHand: () => Promise<void>
   prevHand: () => Promise<void>
   openReplayerWindowForQueue: (handIds: (string | number)[], startIndex: number, heroName: string | null) => Promise<void>
@@ -219,6 +221,7 @@ export const useReplayerStore = create<ReplayerState>()(
         actionLog: [],
         viewMode: 'chips',
         showFoldedPlayers: true,
+        showKnownCards: false,
 
         totalActions: () => countRealActions(handActions(get().handData)),
         currentAction: () => handActions(get().handData)[get().currentIndex - 1] ?? null,
@@ -346,6 +349,7 @@ export const useReplayerStore = create<ReplayerState>()(
 
         setViewMode: (viewMode) => set({ viewMode }),
         setShowFoldedPlayers: (showFoldedPlayers) => set({ showFoldedPlayers }),
+        setShowKnownCards: (showKnownCards) => set({ showKnownCards }),
 
         nextHand: async () => {
           const { queueIndex, handQueue, heroName } = get()

@@ -85,6 +85,7 @@ Ce comparatif porte sur [SpinTracker pour Linux 1.6.12](https://github.com/Andre
 - **Scénarios sans range :** Le rapport affiche tous les scénarios non couverts. Dépliez un scénario pour consulter les mains associées et les ouvrir dans le replayer, même si ce scénario ne peut pas être créé depuis l’éditeur.
 - **Blinds forcées à tapis :** Une blind forcée qui prend le reste du tapis n’est plus traitée comme un tapis volontaire lors de la comparaison avec une range.
 - **Copie dans le replayer :** Le bouton **Copier** du panneau **Actions** copie la chronologie de la main au format texte.
+- **Cartes connues :** Affichez les cartes enregistrées de chaque joueur dès le début du replay. Les cartes inconnues restent masquées ; l’option est désactivée à chaque ouverture du replayer.
 
 ## Importer les historiques de mains
 

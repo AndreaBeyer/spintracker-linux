@@ -1067,6 +1067,8 @@
     "empty_title": "Sélectionnez une main pour lancer le replayer",
     "empty_text": "Les pseudos, stacks et actions restent visibles sur desktop, tablette et mobile.",
     "folded": "Couchés",
+    "known_cards": "Cartes connues",
+    "known_cards_hint": "Afficher uniquement les cartes enregistrées dans l’historique, même avant le showdown.",
     "display_mode": "Mode d'affichage",
     "speed": "Vitesse",
     "options": "Options",

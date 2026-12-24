@@ -16,6 +16,7 @@ const replay = vi.hoisted(() => ({
   viewMode: 'chips',
   playbackSpeed: 1000,
   showFoldedPlayers: true,
+  showKnownCards: false,
 }))
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
@@ -28,6 +29,7 @@ vi.mock('@/stores/replayerStore', () => ({
 }))
 
 import Replayer from './Replayer'
+import PlayerSeat from './PlayerSeat'
 
 describe('replayer street placement', () => {
   beforeEach(() => {
@@ -89,5 +91,46 @@ describe('replayer seat visibility fixture', () => {
       const dir = process.env.SPINTRACKER_REPLAYER_LAYOUT_FIXTURES
       if (dir) writeFileSync(join(dir, `replayer-${count}-${withLog ? 'log' : 'table'}.html`), html)
     }
+  })
+})
+
+describe('known cards replay option', () => {
+  const seat = { x: '50%', y: '22%', transform: 'translate(-50%, -50%)' }
+  const opponent = { name: 'TestOpponent', position: 'BTN', cards: 'AhKs', currentStack: 500, bet: 0 }
+  const renderSeat = (overrides = {}) => renderToStaticMarkup(createElement(PlayerSeat, { player: { ...opponent, ...overrides }, seat }))
+  const cardFaces = (html: string) => html.match(/class="card-tile /g)?.length ?? 0
+
+  beforeEach(() => {
+    replay.showKnownCards = false
+    replay.showFoldedPlayers = true
+  })
+
+  it('keeps opponent cards covered until showdown by default', () => {
+    expect(cardFaces(renderSeat())).toBe(0)
+    expect(cardFaces(renderSeat({ showCards: true }))).toBe(2)
+    expect(cardFaces(renderSeat({ isHero: true }))).toBe(2)
+  })
+
+  it('reveals recorded cards before showdown and hides them again when switched off', () => {
+    replay.showKnownCards = true
+    expect(cardFaces(renderSeat())).toBe(2)
+    replay.showKnownCards = false
+    expect(cardFaces(renderSeat())).toBe(0)
+  })
+
+  it('never renders missing or invalid values as cards', () => {
+    replay.showKnownCards = true
+    for (const cards of [null, '', '????', 'not recorded']) {
+      expect(cardFaces(renderSeat({ cards }))).toBe(0)
+    }
+    expect(cardFaces(renderSeat({ cards: 'Ah??' }))).toBe(1)
+  })
+
+  it('reveals known folded cards without overriding the folded-seat preference', () => {
+    expect(cardFaces(renderSeat({ isFolded: true }))).toBe(0)
+    replay.showKnownCards = true
+    expect(cardFaces(renderSeat({ isFolded: true }))).toBe(2)
+    replay.showFoldedPlayers = false
+    expect(renderSeat({ isFolded: true })).toContain('hidden-folded')
   })
 })

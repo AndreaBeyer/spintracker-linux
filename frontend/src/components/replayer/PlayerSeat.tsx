@@ -39,6 +39,7 @@ export default function PlayerSeat({ player, seat }: { player: Json; seat: SeatL
   const { t } = useTranslation()
   const viewMode = useReplayerStore((s) => s.viewMode)
   const showFoldedPlayers = useReplayerStore((s) => s.showFoldedPlayers)
+  const showKnownCards = useReplayerStore((s) => s.showKnownCards)
   const blinds = useReplayerStore((s) => s.handData?.blinds)
   const action = useReplayerStore(selectCurrentAction)
 
@@ -48,9 +49,14 @@ export default function PlayerSeat({ player, seat }: { player: Json; seat: SeatL
   // Seats show their unit beside the stack; the bubble has no such column, so it carries the unit itself.
   const formatBubbleAmount = (value: number) => (viewMode === 'bb' && bbValue > 0 ? `${format(value)} BB` : format(value))
 
-  const cards: string[] = player.cards ? String(player.cards).match(/.{1,2}/g) || [] : []
-  const showCards = player.isHero || player.showCards
-  const cardsToShow = player.isFolded ? [] : cards
+  // Only actual hole cards already stored in the recorded hand are eligible for reveal.
+  const recorded = typeof player.cards === 'string' ? player.cards : ''
+  const cards = [0, 2].map((offset) => {
+    const card = recorded.slice(offset, offset + 2)
+    return /^[2-9TJQKA][cdhs]$/i.test(card) ? card[0].toUpperCase() + card[1].toLowerCase() : null
+  })
+  const revealCards = player.isHero || player.showCards || showKnownCards
+  const showCardRow = !player.isFolded || (showKnownCards && cards.some(Boolean))
 
   const actionText =
     action && action.playerName === player.name && isRealAction(action) ? actionBubbleLabel(action, formatBubbleAmount, t) : null
@@ -66,17 +72,12 @@ export default function PlayerSeat({ player, seat }: { player: Json; seat: SeatL
 
       {actionText && <div className={clsx('action-bubble', seat.actionClass, actionColor)}>{actionText}</div>}
 
-      <div className={clsx('cards-row', player.isFolded && 'invisible')}>
-        {showCards && cardsToShow.length > 0
-          ? cardsToShow.map((card, index) => (
-              <Card key={`${player.name}-${card}-${index}`} card={card} size="seat" className="card-deal" style={{ animationDelay: `${index * CARD_DEAL_STAGGER_MS}ms` }} />
-            ))
-          : !player.isFolded && (
-              <>
-                <Card key={`${player.name}-hidden-1`} hidden size="seat" className="card-deal" />
-                <Card key={`${player.name}-hidden-2`} hidden size="seat" className="card-deal" />
-              </>
-            )}
+      <div className={clsx('cards-row', !showCardRow && 'invisible')}>
+        {showCardRow && cards.map((card, index) => (
+          revealCards && card
+            ? <Card key={`${player.name}-${index}-${card}`} card={card} size="seat" className="card-deal" style={{ animationDelay: `${index * CARD_DEAL_STAGGER_MS}ms` }} />
+            : <Card key={`${player.name}-${index}-hidden`} hidden size="seat" className="card-deal" />
+        ))}
       </div>
 
       <div className="seat-panel">

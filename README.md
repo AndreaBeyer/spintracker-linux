@@ -86,6 +86,7 @@ This comparison covers [SpinTracker for Linux 1.6.12](https://github.com/AndreaB
 - **Missing range scenarios:** The adherence report lists all scenarios without a range. Expand one to see its matching hands and open them in the replayer, even when the scenario cannot be created from the editor.
 - **Forced all-in blinds:** A forced blind that uses the player’s remaining stack is no longer treated as a voluntary shove in range comparisons.
 - **Replayer clipboard:** **Copy** in the Actions panel copies the hand’s action timeline as text.
+- **Known cards:** Reveal only recorded hole cards at any replay step. Unknown cards remain face down; the option starts off in each replayer window.
 
 ## Importing hand histories
 
