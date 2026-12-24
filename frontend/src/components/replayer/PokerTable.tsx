@@ -14,7 +14,7 @@ const seat = (x: string, y: string, actionClass: string, betClass: string): Seat
 
 // Seat positions relative to the hero, who always sits at the bottom.
 const SEAT_LAYOUTS: Record<2 | 3 | 6, SeatLayout[]> = {
-  2: [seat('50%', '78%', 'action-top', 'bet-top'), seat('50%', '22%', 'action-bottom', 'bet-bottom')],
+  2: [seat('50%', '78%', 'action-top', 'bet-top'), seat('50%', '22%', 'action-side-left', 'bet-right')],
   3: [
     seat('50%', '78%', 'action-top', 'bet-top'),
     seat('20%', '28%', 'action-bottom', 'bet-right'),
@@ -24,7 +24,7 @@ const SEAT_LAYOUTS: Record<2 | 3 | 6, SeatLayout[]> = {
     seat('50%', '78%', 'action-top', 'bet-top'),
     seat('18%', '62%', 'action-top', 'bet-right'),
     seat('18%', '32%', 'action-bottom', 'bet-right'),
-    seat('50%', '20%', 'action-bottom', 'bet-bottom'),
+    seat('50%', '20%', 'action-side-left', 'bet-right'),
     seat('82%', '32%', 'action-bottom', 'bet-left'),
     seat('82%', '62%', 'action-top', 'bet-left'),
   ],
@@ -77,7 +77,7 @@ export default function PokerTable() {
                 {board.length > 0 && Array.from({ length: missingBoardCards }, (_, i) => <div key={`placeholder-${i}`} className="board-placeholder" />)}
               </div>
 
-              {pot > 0 && (
+              {pot > 0 && players.length === 3 && (
                 <div className="pot-panel">
                   <span className="pot-label">Pot</span>
                   <span className="pot-value">{format(pot)}</span>

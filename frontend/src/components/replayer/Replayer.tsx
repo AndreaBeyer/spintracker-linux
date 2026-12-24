@@ -9,6 +9,7 @@ import RangeCheckCard from './RangeCheckCard'
 import './replayer.css'
 import { withoutRoomIds } from '@/utils/playerName'
 import { copyActionText, formatActionTimeline } from './actionClipboard'
+import { formatReplayValue, parseBigBlind } from './format'
 
 const SPEEDS = [
   { label: '0.5x', value: 2000 },
@@ -109,6 +110,13 @@ export default function Replayer() {
             </div>
           )}
           {handData && <div className="street-pill">{store.street}</div>}
+          {handData && store.pot > 0 && store.players.length !== 3 && (
+            <div className="pot-panel pot-panel-header">
+              <span className="pot-label">Pot</span>
+              <span className="pot-value">{formatReplayValue(store.pot, store.viewMode, parseBigBlind(handData.blinds))}</span>
+              <span className="pot-unit">{store.viewMode === 'bb' ? 'bb' : 'chips'}</span>
+            </div>
+          )}
         </div>
 
         <button className={clsx('log-toggle', showLogs && 'active')} onClick={() => setShowLogs(!showLogs)}>

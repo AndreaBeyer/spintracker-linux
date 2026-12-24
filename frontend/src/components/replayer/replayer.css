@@ -27,7 +27,9 @@
 .table-wrap {
   width: min(100%, 1280px);
   height: 100%;
+  min-width: 0;
   min-height: 0;
+  container-type: size;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -37,10 +39,11 @@
 .table-stage {
   container-type: inline-size;
   position: relative;
-  width: 100%;
-  max-width: 1180px;
+  /* Fit the full stage inside both available dimensions, including when text scaling reduces the viewport. */
+  width: min(100%, 1180px, 177.777cqh);
+  flex: none;
   aspect-ratio: 16 / 9;
-  min-height: 430px;
+  min-height: 0;
 }
 
 .ambient-glow {
@@ -114,6 +117,7 @@
   align-items: center;
   justify-content: center;
   gap: clamp(5px, 0.8cqw, 10px);
+  transform: translateY(-14px);
   filter: drop-shadow(0 15px 28px rgba(0, 0, 0, 0.48));
 }
 
@@ -129,7 +133,8 @@
   position: absolute;
   z-index: 6;
   left: 50%;
-  top: 27%;
+  /* Anchor above the board's upper edge, even when the table is scaled down. */
+  bottom: calc(50% + clamp(25px, 4.4cqw, 46px) + 22px);
   display: inline-flex;
   align-items: baseline;
   gap: 8px;
@@ -140,6 +145,15 @@
   padding: 7px 13px;
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.4);
   backdrop-filter: blur(12px);
+}
+
+/* With a centered opponent, the pot belongs outside the seats and board. */
+.pot-panel-header {
+  position: static;
+  transform: none;
+  flex: none;
+  box-shadow: none;
+  white-space: nowrap;
 }
 
 .pot-label,
@@ -200,21 +214,6 @@
   100% {
     opacity: 1;
     transform: translate(-50%, -50%) scale(1) rotate(0deg);
-  }
-}
-
-@media (max-width: 760px) {
-  .table-stage {
-    aspect-ratio: 10 / 13;
-    min-height: 600px;
-  }
-
-  .table-shell {
-    inset: 24% 7% 25%;
-  }
-
-  .pot-panel {
-    top: 31%;
   }
 }
 
@@ -408,6 +407,13 @@
 
 .action-bottom {
   top: calc(100% + 8px);
+}
+
+.action-side-left {
+  right: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  max-width: min(120px, 24cqw);
 }
 
 .bet-pill {
@@ -680,8 +686,10 @@
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(420px, 1fr);
   gap: 14px;
   padding: clamp(8px, 1.6vw, 18px);
+  overflow-y: auto;
 }
 
 .replayer-main.with-log {
@@ -700,6 +708,7 @@
 .table-panel {
   position: relative;
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
   place-items: center;
 }
 
@@ -946,7 +955,7 @@
 @media (max-width: 1100px) {
   .replayer-main.with-log {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) minmax(220px, 34vh);
+    grid-template-rows: minmax(420px, 1fr) minmax(220px, 34vh);
   }
 
   .action-panel {
