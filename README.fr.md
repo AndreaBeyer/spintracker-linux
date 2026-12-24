@@ -77,7 +77,7 @@ Ce comparatif porte sur [SpinTracker pour Linux 1.6.11](https://github.com/Andre
 - **BTN 3MAX :** Consultez les limps, relances et folds par salle. La colonne et le classement automatique utilisent les mêmes occasions d’ouvrir au bouton à 3 joueurs, sans limite de profondeur.
 
 - **Menus de l’analyse :** Les listes déroulantes de la vue Analyse restent lisibles à l’ouverture sous Linux.
-- Le classement automatique indique Reg à partir de 50 mains au total si le taux de limp d’ouverture au bouton à 3 joueurs est de 5 % ou moins, avec au moins une occasion connue. Sinon le joueur est classé Poisson par défaut. Les tags manuels restent prioritaires.
+- Le classement automatique indique Reg à partir de 50 mains au total si le taux de limp d’ouverture au bouton à 3 joueurs est de 5 % ou moins, avec au moins une occasion connue. Sinon le joueur est classé Fish par défaut. Les tags manuels restent prioritaires.
 
 ### Ranges et replayer
 
