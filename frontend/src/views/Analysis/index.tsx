@@ -1,3 +1,4 @@
+import LoadingState from '@/components/ui/LoadingState'
 import { lazy, Suspense } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -38,7 +39,7 @@ export default function Analysis() {
         ))}
       </div>
 
-      <Suspense fallback={<div className="spinner mx-auto mt-24" />}>
+      <Suspense fallback={<LoadingState size="page" />}>
         {active === 'stats' && <Stats />}
         {active === 'ranges' && <RangeResearch />}
         {active === 'variance' && <VarianceSimulator />}

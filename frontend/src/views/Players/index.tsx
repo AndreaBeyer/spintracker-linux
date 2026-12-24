@@ -1,3 +1,4 @@
+import LoadingState from '@/components/ui/LoadingState'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
   ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleHelp, Crown, Eye, Fish, Loader2, Play, Search, Users, X,
@@ -268,13 +269,13 @@ export default function Players() {
         <div className="rounded-[10px] border border-dark-200 bg-dark-400 flex flex-col overflow-hidden">
           <div className="px-5 py-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <h2 className="text-[15px] font-semibold text-gray-100">{t('players.list')} ({filteredPlayers.length})</h2>
+              <h2 className="text-[15px] font-semibold text-gray-100">{t('players.list')}{!loading && ` (${filteredPlayers.length})`}</h2>
             </div>
           </div>
 
           <div className="overflow-auto">
             {loading ? (
-              <div className="flex items-center justify-center h-full"><Loader2 className="w-8 h-8 text-primary-500 animate-spin" /></div>
+              <LoadingState />
             ) : (
               <table className="w-full">
                 <thead className="sticky top-0 z-10 bg-dark-400 border-b border-dark-200">
@@ -380,7 +381,7 @@ export default function Players() {
             )}
           </div>
 
-          {totalPages > 1 && (
+          {!loading && totalPages > 1 && (
             <div className="px-5 py-3 border-t border-dark-200 flex items-center justify-between">
               <span className="text-xs text-gray-500">{t('players.page')} {page} / {totalPages}</span>
               <div className="flex gap-2">
@@ -415,7 +416,7 @@ export default function Players() {
 
             <div className="flex-1 overflow-auto p-2">
               {handsLoading && !playerHands ? (
-                <div className="flex items-center justify-center h-64"><Loader2 className="w-8 h-8 text-primary-500 animate-spin" /></div>
+                <LoadingState />
               ) : playerHands?.hands?.length > 0 ? (
                 <div className="overflow-hidden rounded-lg border border-dark-200">
                   <table className="w-full">

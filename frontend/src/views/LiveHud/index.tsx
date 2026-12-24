@@ -1,3 +1,4 @@
+import LoadingState from '@/components/ui/LoadingState'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ipcService } from '@/services/ipcService'
 import { useLiveHudStore } from '@/stores/liveHudStore'
@@ -28,7 +29,7 @@ export default function LiveHud() {
     return () => window.removeEventListener('resize', fit)
   }, [loaded])
 
-  if (!loaded) return <div className="spinner mx-auto mt-16" />
+  if (!loaded) return <LoadingState size="page" />
   return (
     <div ref={root} className="-mx-5 -mt-5 -mb-10 overflow-hidden" style={{ height }}>
       <EditorTab />

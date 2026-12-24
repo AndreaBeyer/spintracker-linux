@@ -1,3 +1,4 @@
+import LoadingState from '@/components/ui/LoadingState'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
@@ -157,6 +158,7 @@ export default function Training({ onOpenRange }: TrainingProps) {
         </div>
       </div>
 
+      {loading && !question && <div className="card"><LoadingState /></div>}
       {empty && !loading && <div className="card p-10 text-center text-sm text-gray-400">{t(source === 'deviation' ? 'ranges.training.noDeviation' : 'ranges.training.nothing')}</div>}
 
       {question && (

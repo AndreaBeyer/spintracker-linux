@@ -1,3 +1,4 @@
+import LoadingState from '@/components/ui/LoadingState'
 import { memo, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight, Copy, GripVertical, Pencil, Plus, Search, Trash2 } from 'lucide-react'
@@ -90,7 +91,7 @@ function PaletteBase({ catalog, loading, onStart, onPick, onCreateCustom, onEdit
           </div>
         </div>
 
-        {loading && <div className="spinner mx-auto my-4" />}
+        {loading && <LoadingState size="compact" />}
         {!loading && sections.length === 0 && <p className="text-xs text-gray-500">{t('liveHud.editor.no_stat')}</p>}
         <button type="button" className="flex w-full items-center justify-center gap-1 rounded border border-dashed border-dark-100 px-2 py-1 text-xs text-gray-300 hover:border-primary-500" onClick={onCreateCustom}>
           <Plus className="h-3 w-3" /> {t('customStats.new')}

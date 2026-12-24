@@ -1,3 +1,4 @@
+import LoadingState from '@/components/ui/LoadingState'
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -77,7 +78,7 @@ export function ImportDialog({ content, onClose }: ImportDialogProps) {
           {error}
         </p>
       )}
-      {!report && !error && <div className="spinner mx-auto my-6" />}
+      {!report && !error && <LoadingState size="compact" />}
       {report && (
         <div className="flex flex-col gap-3">
           <dl className="grid grid-cols-4 gap-2">

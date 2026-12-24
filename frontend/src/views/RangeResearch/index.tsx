@@ -1,3 +1,4 @@
+import LoadingState from '@/components/ui/LoadingState'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BarChart3, ChevronRight, Crown, Fish, Info, Layers, Play, Save, Upload, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -234,10 +235,7 @@ export default function RangeResearch() {
 
             <div className="flex-1 p-6 overflow-auto flex items-center justify-center">
               {rangeLoading ? (
-                <div className="flex flex-col items-center gap-4 text-gray-500 animate-pulse">
-                  <div className="w-12 h-12 border-4 border-primary-500/20 border-t-primary-500 rounded-full animate-spin" />
-                  <span className="text-sm font-medium tracking-wide">{t('range_analysis.loading')}</span>
-                </div>
+                <LoadingState label={t('range_analysis.loading')} />
               ) : (
                 <RangeGrid
                   data={rangeData}

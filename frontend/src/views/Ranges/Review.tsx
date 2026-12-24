@@ -1,3 +1,4 @@
+import LoadingState from '@/components/ui/LoadingState'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
@@ -35,7 +36,7 @@ export default function Review({ onStart }: ReviewProps) {
     void load(heroName)
   }, [load, heroName])
 
-  if (!overview) return <div className="spinner mx-auto mt-24" />
+  if (!overview) return <LoadingState size="page" />
 
   const num = (value: number, digits = 0) => formatNumber(value, i18n.language, digits)
   const program = programs.find((p) => p.id === programId)

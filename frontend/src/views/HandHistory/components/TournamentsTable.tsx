@@ -1,3 +1,4 @@
+import LoadingState from '@/components/ui/LoadingState'
 import { Fragment } from 'react'
 import { ArrowUpDown, ChevronDown, ChevronRight, Play } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -99,7 +100,7 @@ export default function TournamentsTable({
                     <td colSpan={8} className="p-0 bg-dark-600">
                       <div className="border-l-2 border-primary-500/50 ml-4 my-2">
                         {isLoadingHands ? (
-                          <div className="p-4 text-center text-xs text-gray-500 italic">{t('hand_history.loading_hands')}</div>
+                          <LoadingState size="compact" label={t('hand_history.loading_hands')} />
                         ) : (
                           <div className="overflow-x-auto">
                             <table className="w-full text-xs">

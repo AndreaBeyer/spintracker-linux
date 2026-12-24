@@ -1,3 +1,4 @@
+import LoadingState from '@/components/ui/LoadingState'
 import { lazy, Suspense, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Layout from '@/components/layout/Layout'
@@ -58,7 +59,7 @@ export default function App() {
       <Layout>
         <ErrorBoundary resetKey={pathname}>
           {isInitialized ? (
-            <Suspense fallback={<div className="spinner mx-auto mt-24" />}>
+            <Suspense fallback={<LoadingState size="page" />}>
               <Routes>
                 <Route path="/" element={<Dashboard />} />
                 <Route path="/hands" element={<HandHistory />} />

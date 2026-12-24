@@ -1,3 +1,4 @@
+import LoadingState from '@/components/ui/LoadingState'
 import { useEffect, useRef, useState } from 'react'
 import { CircleHelp, Download, Upload } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
@@ -131,7 +132,7 @@ export default function Ranges() {
               }}
             />
           )}
-        </> : <div className="spinner mx-auto mt-24" />}
+        </> : <LoadingState size="page" />}
     </div>
   )
 }

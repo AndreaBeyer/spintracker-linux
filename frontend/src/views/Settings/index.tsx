@@ -1,3 +1,4 @@
+import LoadingState from '@/components/ui/LoadingState'
 import { useCallback, useEffect, useState } from 'react'
 import { Check, Database, Download, Edit2, FolderOpen, Globe, Loader, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -249,7 +250,7 @@ export default function Settings() {
           </div>
 
           {loadingDatabases ? (
-            <div className="flex items-center justify-center py-8"><Loader className="w-6 h-6 animate-spin text-gray-400" /></div>
+            <LoadingState size="compact" />
           ) : (
             databases.map((db) => (
               <div key={db.id} className="flex items-center gap-3 py-3 border-b border-dark-200 last:border-b-0">

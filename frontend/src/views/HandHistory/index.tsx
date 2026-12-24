@@ -1,3 +1,4 @@
+import LoadingState from '@/components/ui/LoadingState'
 import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, Users, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -21,14 +22,6 @@ function Pagination({ page, totalPages, onPage }: { page: number; totalPages: nu
         <button onClick={() => onPage(page - 1)} disabled={page === 1} className={button}><ChevronLeft className="w-4 h-4" /></button>
         <button onClick={() => onPage(page + 1)} disabled={page >= totalPages} className={button}><ChevronRight className="w-4 h-4" /></button>
       </div>
-    </div>
-  )
-}
-
-function Spinner() {
-  return (
-    <div className="flex items-center justify-center py-20">
-      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500" />
     </div>
   )
 }
@@ -133,7 +126,7 @@ export default function HandHistory() {
         <div>
           <Card padding="none" className="overflow-hidden">
             {hands.isLoading ? (
-              <Spinner />
+              <LoadingState />
             ) : isTournaments && hands.tournaments.length > 0 ? (
               <>
                 <TournamentsTable
@@ -175,7 +168,7 @@ export default function HandHistory() {
         <div>
           <Card title={t('hand_history.hand_details')}>
             {hands.isLoadingHand ? (
-              <Spinner />
+              <LoadingState />
             ) : hands.selectedHand ? (
               <HandDetails hand={hands.selectedHand} onClose={() => void hands.selectHand(null)} />
             ) : (

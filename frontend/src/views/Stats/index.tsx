@@ -1,3 +1,4 @@
+import LoadingState from '@/components/ui/LoadingState'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
@@ -186,7 +187,7 @@ export default function Stats() {
       </section>
 
       {loading ? (
-        <div className="state-card">{t('stats.loading')}</div>
+        <div className="state-card"><LoadingState label={t('stats.loading')} /></div>
       ) : !stats ? (
         <div className="state-card">{t('stats.no_data')}</div>
       ) : (

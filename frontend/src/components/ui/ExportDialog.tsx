@@ -1,3 +1,4 @@
+import LoadingState from '@/components/ui/LoadingState'
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Download, Loader, X } from 'lucide-react'
@@ -161,9 +162,7 @@ export default function ExportDialog({ open, onClose }: ExportDialogProps) {
 
         {loadFailed && <p className="px-7 py-8 text-sm text-profit-negative">{t('export.dialog.load_error')}</p>}
         {!loadFailed && !buckets && (
-          <div className="px-7 py-10 flex items-center gap-3 text-sm text-gray-400">
-            <Loader className="w-4 h-4 animate-spin" /> {t('common.loading')}
-          </div>
+          <LoadingState size="compact" />
         )}
         {buckets && buckets.length === 0 && <p className="px-7 py-8 text-sm text-gray-400">{t('export.dialog.no_data')}</p>}
 
