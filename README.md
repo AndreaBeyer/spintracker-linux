@@ -74,6 +74,7 @@ This comparison covers [SpinTracker for Linux 1.6.11](https://github.com/AndreaB
 
 - **Statistics by position:** Compare preflop stats by position in three-handed and heads-up play. Combined postflop and showdown figures are shown once, with their scope labelled. The selected profile and player are easier to read on dark backgrounds.
 - **Player labels:** Restore automatic regular-player detection after manually classifying a player.
+- **Last seen:** Sort players by the date of their latest recorded hand across all imported history; hover to see the exact date and time.
 - **BTN 3MAX:** See the limps, raises and folds for each poker room. The automatic labels and the column both use unopened three-handed button opportunities at all stack depths.
 
 - **Themed controls:** The analysis view’s dropdowns remain readable when opened under Linux.

@@ -562,6 +562,8 @@
     "fish_rule": "Fewer than 50 hands, no button opening opportunity, or an open-limp rate above 5%. Without enough data, Fish is only a provisional label.",
     "rule_scope": "The BTN 3MAX column shows the actions used to calculate the rate: first-in button decisions at any stack depth, including folds. Manual tags take priority.",
     "button_open": "BTN 3MAX",
+    "last_seen": "Last seen",
+    "last_seen_hint": "Date of the latest recorded hand across all imported history (click to sort).",
     "button_rates": "Limp ({{limpRate}}) - Raise ({{raiseRate}}) - Fold ({{foldRate}})",
     "button_hint": "First action at the button in three-handed pots at any stack depth. Folds count as opportunities and opening shoves count as raises.",
     "auto_detected": "Auto-detected",

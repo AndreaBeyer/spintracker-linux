@@ -345,7 +345,7 @@ impl Backend {
                 let q: PlayersQuery = if post && r.body.is_some() {
                     r.body_or_default()?
                 } else {
-                    PlayersQuery { limit: r.query_i64("limit"), ..Default::default() }
+                    PlayersQuery { limit: r.query_i64("limit"), sort_by: r.query_str("sortBy"), ..Default::default() }
                 };
                 Response::data(Value::Array(player_queries::players_overview(&*conn()?, &q)?))
             }

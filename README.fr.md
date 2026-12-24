@@ -73,6 +73,7 @@ Ce comparatif porte sur [SpinTracker pour Linux 1.6.11](https://github.com/Andre
 
 - **Statistiques par position :** Comparez les chiffres préflop par position à trois joueurs et en heads-up. Les chiffres postflop et à l’abattage sont regroupés et leur périmètre est indiqué. Le profil et le joueur sélectionnés sont plus lisibles sur fond sombre.
 - **Étiquettes des joueurs :** Rétablissez la détection automatique des réguliers après avoir classé un joueur manuellement.
+- **Vu la dernière fois :** Triez les joueurs par date de leur dernière main enregistrée dans tout l’historique importé ; survolez la date pour afficher l’heure exacte.
 - **BTN 3MAX :** Consultez les limps, relances et folds par salle. La colonne et le classement automatique utilisent les mêmes occasions d’ouvrir au bouton à 3 joueurs, sans limite de profondeur.
 
 - **Menus de l’analyse :** Les listes déroulantes de la vue Analyse restent lisibles à l’ouverture sous Linux.

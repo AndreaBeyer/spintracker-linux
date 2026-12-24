@@ -562,6 +562,8 @@
     "fish_rule": "Moins de 50 mains, aucune occasion d’ouvrir au bouton ou plus de 5 % de limps d’ouverture. Sans données suffisantes, le classement Poisson est provisoire.",
     "rule_scope": "La colonne BTN 3MAX affiche les actions utilisées pour calculer le taux : les décisions au bouton en pot non ouvert, à toutes les profondeurs, folds compris. Le classement manuel est prioritaire.",
     "button_open": "BTN 3MAX",
+    "last_seen": "Vu la dernière fois",
+    "last_seen_hint": "Date de la dernière main enregistrée dans tout l’historique (cliquer pour trier).",
     "button_rates": "Limp ({{limpRate}}) - Relance ({{raiseRate}}) - Fold ({{foldRate}})",
     "button_hint": "Première action au bouton en 3-max, à toutes les profondeurs. Les folds comptent comme des occasions et les tapis d’ouverture comme des relances.",
     "auto_detected": "Auto-détecté",

@@ -19,6 +19,7 @@ pub struct PlayersQuery {
     pub limit: Option<i64>,
     pub min_hands: Option<i64>,
     pub search: Option<String>,
+    pub sort_by: Option<String>,
     /// "reg" for regulars, anything else for the others.
     pub is_reg_filter: Option<String>,
     /// These filters restrict membership only, never the aggregates displayed on each row.
@@ -40,10 +41,11 @@ fn player_json(r: &rusqlite::Row) -> rusqlite::Result<Value> {
         "total_profit": r.get::<_, f64>(4)?,
         "is_reg": r.get::<_, i64>(5)? == 1,
         "is_reg_forced": r.get::<_, i64>(6)? == 1,
+        "last_seen": r.get::<_, Option<String>>(7)?,
     }))
 }
 
-/// Players ordered by their lifetime number of hands.
+/// Players ordered by lifetime hand count or their latest recorded hand.
 pub fn players_overview(conn: &Connection, q: &PlayersQuery) -> Result<Vec<Value>> {
     let mut clauses = Vec::new();
     let mut binds: Vec<(&str, SqlValue)> = Vec::new();
@@ -101,9 +103,18 @@ pub fn players_overview(conn: &Connection, q: &PlayersQuery) -> Result<Vec<Value
     } else {
         ""
     };
+    // Keep the date independent of the membership filters, like the lifetime hand count.
+    // Sort before applying the limit so recent players outside the usual picker cap can be found.
+    let order = match q.sort_by.as_deref() {
+        Some("last_seen_desc") => "last_seen DESC NULLS LAST, p.total_hands DESC, p.id ASC",
+        Some("last_seen_asc") => "last_seen ASC NULLS LAST, p.total_hands DESC, p.id ASC",
+        _ => "p.total_hands DESC",
+    };
     let mut stmt = conn.prepare(&format!(
-        "SELECT p.id, p.name, p.room, p.total_hands, p.total_profit, p.is_reg, p.is_reg_forced
-         FROM players p {where_clause} ORDER BY p.total_hands DESC {limit}",
+        "SELECT p.id, p.name, p.room, p.total_hands, p.total_profit, p.is_reg, p.is_reg_forced,
+                (SELECT MAX(datetime(h.date_time)) FROM player_hands ph
+                 JOIN hands h ON h.id = ph.hand_id WHERE ph.player_name = p.name) AS last_seen
+         FROM players p {where_clause} ORDER BY {order} {limit}",
     ))?;
     let params: Vec<(&str, &dyn ToSql)> = binds.iter().map(|(n, v)| (*n, v as &dyn ToSql)).collect();
     let rows = stmt.query_map(&params[..], player_json)?.collect::<std::result::Result<_, _>>()?;
@@ -260,6 +271,33 @@ mod tests {
         assert_eq!(some[0]["is_reg"], false);
         let regs = players_overview(&conn, &PlayersQuery { is_reg_filter: Some("reg".into()), ..Default::default() }).unwrap();
         assert!(regs.is_empty());
+    }
+
+    #[test]
+    fn last_seen_uses_the_latest_recorded_hand_and_sorts_before_limiting() {
+        let (_dir, db) = fixture();
+        let conn = db.conn().unwrap();
+        for (id, name, date) in [
+            ("h1", "alpha", "2026-01-03 14:25:00"),
+            ("h2", "alpha", "2026-01-01 10:00:00"),
+            ("h3", "beta", "2026-01-04 08:15:00"),
+            ("h4", "gamma", ""),
+        ] {
+            conn.execute("INSERT INTO hands (id, date_time) VALUES (?1, ?2)", params![id, date]).unwrap();
+            conn.execute("INSERT INTO player_hands (hand_id, player_name) VALUES (?1, ?2)", params![id, name]).unwrap();
+        }
+        let all = players_overview(&conn, &PlayersQuery::default()).unwrap();
+        assert_eq!(all[0]["last_seen"], "2026-01-03 14:25:00");
+        assert!(all[1]["last_seen"].is_null());
+        assert_eq!(all[2]["last_seen"], "2026-01-04 08:15:00");
+        let by_recent = players_overview(&conn, &PlayersQuery { sort_by: Some("last_seen_desc".into()), limit: Some(1), ..Default::default() }).unwrap();
+        assert_eq!(by_recent[0]["name"], "beta");
+        let by_oldest = players_overview(&conn, &PlayersQuery { sort_by: Some("last_seen_asc".into()), ..Default::default() }).unwrap();
+        assert_eq!(by_oldest.iter().map(|p| p["name"].as_str().unwrap()).collect::<Vec<_>>(), ["alpha", "beta", "gamma"]);
+        let filtered = players_overview(&conn, &PlayersQuery { date_to: Some("2026-01-02 00:00:00".into()), ..Default::default() }).unwrap();
+        assert_eq!(filtered.iter().find(|p| p["name"] == "alpha").unwrap()["last_seen"], "2026-01-03 14:25:00");
+        conn.execute("DELETE FROM player_hands WHERE hand_id = 'h1'", []).unwrap();
+        assert_eq!(players_overview(&conn, &PlayersQuery::default()).unwrap()[0]["last_seen"], "2026-01-01 10:00:00");
     }
 
     #[test]

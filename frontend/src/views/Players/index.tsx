@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
-  ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Crown, Eye, Fish, Loader2, Play, Search, Users, X,
+  ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleHelp, Crown, Eye, Fish, Loader2, Play, Search, Users, X,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
@@ -16,6 +16,7 @@ import AliasManagement from './AliasManagement'
 import { logError } from '@/utils/log'
 import { selectedHeroNames } from '@/utils/heroNames'
 import { displayPlayerName } from '@/utils/playerName'
+import { formatLastSeen } from './lastSeen'
 
 const PAGE_SIZE = 50
 const PLAYER_LIMIT = 1000
@@ -23,13 +24,23 @@ const HANDS_PAGE_SIZE = 20
 
 type Tab = 'list' | 'aliases'
 type RegFilter = 'all' | 'reg' | 'fish'
+type PlayersSort = 'hands' | 'last_seen_desc' | 'last_seen_asc'
 
 const handProfit = (hand: Json): number => hand.dyn_hero_profit || hand.hero_profit || 0
 const signedColor = (value: number) => (value > 0 ? 'text-profit-positive' : value < 0 ? 'text-profit-negative' : 'text-gray-400')
 const headCell = 'px-4 py-2.5 text-[11px] font-medium text-gray-500 uppercase tracking-[.06em]'
 
+function LastSeenCell({ value, locale }: { value: unknown; locale: string }) {
+  const lastSeen = formatLastSeen(value, locale)
+  return (
+    <td className="px-4 py-3 whitespace-nowrap text-right text-sm text-gray-400" title={lastSeen?.title}>
+      {lastSeen?.label ?? '—'}
+    </td>
+  )
+}
+
 export default function Players() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const heroName = useFilterStore((s) => s.heroName)
   const buyIn = useFilterStore((s) => s.buyIn)
   const dateRange = useFilterStore((s) => s.dateRange)
@@ -48,6 +59,7 @@ export default function Players() {
   const [ruleHelp, setRuleHelp] = useState<'reg' | 'fish' | null>(null)
   const [updatingId, setUpdatingId] = useState<number | string | null>(null)
   const [page, setPage] = useState(1)
+  const [playersSort, setPlayersSort] = useState<PlayersSort>('hands')
   const [playersRevision, setPlayersRevision] = useState(0)
 
   const [selectedPlayer, setSelectedPlayer] = useState<Json | null>(null)
@@ -67,6 +79,7 @@ export default function Players() {
         const result = await ipcService.getPlayers({
           limit: PLAYER_LIMIT,
           minHands: 1,
+          sortBy: playersSort,
           isRegFilter: filter === 'all' ? null : filter,
           heroName, dateFrom, dateTo, buyIn: buyInParam(buyIn), simultaneousTables,
         })
@@ -82,7 +95,7 @@ export default function Players() {
     }
     void loadPlayers()
     return () => { cancelled = true }
-  }, [filter, heroName, buyIn, dateRange, customDateFrom, customDateTo, selectedSession, simultaneousTables, lastUpdate, playersRevision])
+  }, [filter, heroName, buyIn, dateRange, customDateFrom, customDateTo, selectedSession, simultaneousTables, lastUpdate, playersRevision, playersSort])
 
   const filteredPlayers = useMemo(() => {
     if (!searchTerm) return players
@@ -267,11 +280,21 @@ export default function Players() {
                 <thead className="sticky top-0 z-10 bg-dark-400 border-b border-dark-200">
                   <tr>
                     <th className={clsx(headCell, 'text-left')}>{t('players.player')}</th>
-                    <th className={clsx(headCell, 'text-right')}>{t('players.hands')}</th>
+                    <th className={clsx(headCell, 'text-right')} aria-sort={playersSort === 'hands' ? 'descending' : 'none'}>
+                      <button type="button" className="inline-flex items-center gap-1 hover:text-primary-400" onClick={() => setPlayersSort('hands')}>
+                        {t('players.hands')}{playersSort === 'hands' && <ChevronDown className="h-3 w-3" aria-hidden />}
+                      </button>
+                    </th>
                     <th className={clsx(headCell, 'text-right')}>{t('players.profit')}</th>
                     <th className={clsx(headCell, 'text-left')}>{t('players.button_open')}</th>
                     <th className={clsx(headCell, 'text-center')}>{t('players.type')}</th>
                     <th className={clsx(headCell, 'text-center')}>{t('players.auto_detected')}</th>
+                    <th className={clsx(headCell, 'text-right whitespace-nowrap')} aria-sort={playersSort === 'last_seen_desc' ? 'descending' : playersSort === 'last_seen_asc' ? 'ascending' : 'none'}>
+                      <button type="button" title={t('players.last_seen_hint')} className="inline-flex items-center gap-1 hover:text-primary-400" onClick={() => setPlayersSort((sort) => sort === 'last_seen_desc' ? 'last_seen_asc' : 'last_seen_desc')}>
+                        {t('players.last_seen')}
+                        {playersSort === 'last_seen_desc' ? <ChevronDown className="h-3 w-3" aria-hidden /> : playersSort === 'last_seen_asc' ? <ChevronUp className="h-3 w-3" aria-hidden /> : <ArrowUpDown className="h-3 w-3" aria-hidden />}
+                      </button>
+                    </th>
                     <th className={clsx(headCell, 'text-right')}>{t('players.actions')}</th>
                   </tr>
                 </thead>
@@ -334,6 +357,7 @@ export default function Players() {
                           </span>
                         )}
                       </td>
+                      <LastSeenCell value={player.last_seen} locale={i18n.resolvedLanguage ?? i18n.language} />
                       <td className="px-6 py-4 whitespace-nowrap text-right">
                         <div className="flex items-center justify-end gap-3">
                           <button onClick={() => void viewHands(player)} className="text-xs text-primary-400 hover:text-primary-300 font-medium flex items-center gap-1" title={t('players.view_hands')}>
