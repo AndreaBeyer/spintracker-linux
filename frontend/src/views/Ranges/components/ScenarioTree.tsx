@@ -68,7 +68,7 @@ export default function ScenarioTree(props: ScenarioTreeProps) {
   ]
 
   return (
-    <aside className="card p-4 flex flex-col gap-3 self-start">
+    <aside className="card min-w-0 p-4 flex flex-col gap-3 self-start">
       <div>
         <div className="text-xs text-gray-400 mb-1.5">{t('ranges.tree.program')}</div>
         <div className="flex items-center gap-1.5">
@@ -130,16 +130,15 @@ export default function ScenarioTree(props: ScenarioTreeProps) {
                       e.preventDefault()
                       setMenuFor(spot.id)
                     }}
-                    className={clsx('relative ml-4 rounded-lg border px-2.5 py-1.5 text-left', selected ? 'bg-primary-500/10 border-primary-500' : 'bg-transparent border-transparent hover:bg-dark-300')}
+                    className={clsx('relative ml-4 min-w-0 rounded-lg border px-2.5 py-2 text-left', selected ? 'bg-primary-500/10 border-primary-500' : 'bg-dark-300/40 border-dark-200 hover:border-dark-100')}
                   >
-                    <div className="flex items-center justify-between gap-1">
-                      <button className="min-w-0 flex-1 text-left text-[13px] text-gray-100" onClick={() => props.onSelect(spot.id)}>
+                    <div className="flex min-w-0 items-center justify-between gap-1">
+                      <button className="min-w-0 flex-1 break-words py-1 text-left text-[13px] text-gray-100" onClick={() => props.onSelect(spot.id)}>
                         {shortName(spot)}
                         {spot.studyOnly && <span className="ml-1.5 text-[11px] text-deviation">{t('ranges.tree.studyOnly')}</span>}
                       </button>
-                      {!selected && <span className="font-mono text-[11px] text-gray-500">{spot.scenarios.map((s) => formatDepth(s.stackBb)).join(' · ')}</span>}
                       <button
-                        className="btn-icon p-1"
+                        className="btn-icon shrink-0 p-1"
                         aria-label={t('ranges.tree.menu.open')}
                         aria-haspopup="menu"
                         onClick={(e) => {
@@ -150,23 +149,25 @@ export default function ScenarioTree(props: ScenarioTreeProps) {
                         <MoreHorizontal className="w-4 h-4" />
                       </button>
                     </div>
-                    {selected && (
-                      <div className="flex flex-wrap gap-1 mt-1.5">
-                        {spot.scenarios.map((scenario) => (
+                    <div className="flex flex-wrap gap-1 mt-1.5">
+                      {spot.scenarios.map((scenario) => {
+                        const active = selected && scenario.id === selectedScenarioId
+                        return (
                           <button
                             key={scenario.id}
-                            aria-pressed={scenario.id === selectedScenarioId}
+                            aria-label={t('ranges.overview.open', { name: spot.name, depth: formatDepth(scenario.stackBb) })}
+                            aria-pressed={active}
                             onClick={() => props.onSelect(spot.id, scenario.id)}
-                            className={clsx('rounded-md px-1.5 py-0.5 font-mono text-[11px]', scenario.id === selectedScenarioId ? 'bg-primary-500 text-onprimary' : 'bg-dark-300 text-gray-400 hover:text-gray-100')}
+                            className={clsx('min-h-7 min-w-8 whitespace-nowrap rounded-md px-2 py-1 font-mono text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500', active ? 'bg-primary-500 text-onprimary' : 'bg-dark-300 text-gray-300 hover:bg-dark-100 hover:text-gray-100')}
                           >
                             {formatDepth(scenario.stackBb)}
                           </button>
-                        ))}
-                        <button className="rounded-md border border-dashed border-dark-100 px-1.5 py-0.5 font-mono text-[11px] text-gray-500 hover:text-gray-100" aria-label={t('ranges.tree.menu.addDepth')} onClick={() => props.onAddDepth(spot)}>
-                          +
-                        </button>
-                      </div>
-                    )}
+                        )
+                      })}
+                      <button className="min-h-7 min-w-8 rounded-md border border-dashed border-dark-100 px-2 py-1 font-mono text-xs text-gray-400 hover:text-gray-100" aria-label={t('ranges.tree.menu.addDepth')} onClick={() => props.onAddDepth(spot)}>
+                        +
+                      </button>
+                    </div>
                     {menuFor === spot.id && (
                       <div role="menu" className="absolute right-1 top-8 z-20 min-w-[190px] rounded-lg border border-dark-100 bg-dark-300 py-1 shadow-xl">
                         {menu(spot).map((item) => (
