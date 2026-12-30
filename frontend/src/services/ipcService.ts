@@ -235,6 +235,7 @@ export const ipcService = {
   setAutoImport: (enabled: boolean, folders: AutoImportFolder[], archiveFolder: string, archiveAuto: boolean, archiveTrashOriginals: boolean) =>
     command<ApiResult>('auto_import_set', { enabled, folders, archiveFolder, archiveAuto, archiveTrashOriginals }),
   archiveBetclicNow: async () => normalizeArchiveResult(await command<unknown>('archive_betclic_now')),
+  syncBetclicArchives: async () => normalizeArchiveResult(await command<unknown>('sync_betclic_archives')),
   onArchiveProgress: (callback: (progress: ArchiveProgress) => void) => subscribe('betclic-archive-progress', callback),
   onArchiveFinished: (callback: (result: ArchiveResult) => void) =>
     subscribe<unknown>('betclic-archive-finished', raw => callback(normalizeArchiveResult(raw))),

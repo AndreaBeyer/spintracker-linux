@@ -81,6 +81,12 @@
     "aliases": "Aliases"
   },
   "betclicArchive": {
+    "syncNow": "Synchronize",
+    "syncHint": "Restore missing hands from daily archives into the active database without changing the ZIP files.",
+    "syncWorking": "Synchronizing Betclic archives…",
+    "syncTitle": "Betclic synchronization report",
+    "syncNoDays": "No archived days processed",
+    "syncUnchanged": "The archive ZIP files are unchanged.",
     "cleanNow": "Archive now",
     "destination": "Daily archive folder",
     "unset": "Not configured",

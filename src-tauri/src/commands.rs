@@ -191,6 +191,17 @@ pub async fn archive_betclic_now(app: AppHandle, window: WebviewWindow) -> Value
 }
 
 #[tauri::command]
+pub async fn sync_betclic_archives(app: AppHandle, window: WebviewWindow) -> Value {
+    if let Some(denied) = main_window_only(&window) {
+        return denied;
+    }
+    tauri::async_runtime::spawn_blocking(move || autoimport::archive::synchronize(&app)).await.unwrap_or_else(|err| {
+        log::error!("[betclic] synchronization job failed: {err}");
+        json!({ "error": "unavailable" })
+    })
+}
+
+#[tauri::command]
 pub fn auto_import_set(
     app: AppHandle, window: WebviewWindow, enabled: bool, folders: Vec<WatchedFolder>, archive_folder: String, archive_auto: bool,
     archive_trash_originals: Option<bool>,

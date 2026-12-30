@@ -111,6 +111,7 @@ pub fn run() {
             commands::import_hand_history,
             commands::clean_betclic_zips,
             commands::archive_betclic_now,
+            commands::sync_betclic_archives,
             commands::export_data,
             commands::save_text_file,
             commands::delete_all_hands,

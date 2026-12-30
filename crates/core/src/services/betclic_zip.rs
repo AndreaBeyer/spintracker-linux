@@ -4,7 +4,7 @@ use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
 
 mod daily;
-pub use daily::{archive_source_if_needed, source_zip_stamp, ArchiveFailure, ArchiveReport};
+pub use daily::{archive_source_if_needed, source_zip_stamp, sync_daily_archive, ArchiveFailure, ArchiveReport};
 
 use super::importer::{decode_history, sniff};
 use crate::parsers::get_parser;

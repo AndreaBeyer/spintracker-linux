@@ -81,6 +81,12 @@
     "aliases": "Alias"
   },
   "betclicArchive": {
+    "syncNow": "Synchroniser",
+    "syncHint": "Réimporte les mains manquantes des archives journalières dans la base active, sans modifier les ZIP.",
+    "syncWorking": "Synchronisation des archives Betclic…",
+    "syncTitle": "Bilan de la synchronisation Betclic",
+    "syncNoDays": "Aucun jour d’archive traité",
+    "syncUnchanged": "Les ZIP des archives n’ont pas été modifiés.",
     "cleanNow": "Archiver maintenant",
     "destination": "Dossier des archives journalières",
     "unset": "Non configuré",

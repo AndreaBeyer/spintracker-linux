@@ -2,7 +2,7 @@
 use super::{active_settings, detect_folders, is_zip, load_config, DatabaseSettings, WatchedFolder, HANDS_IMPORTED_EVENT};
 use crate::backend::BackendState;
 use serde_json::{json, Value};
-use spintracker_core::services::{betclic_zip::{archive_source_if_needed, contains_betclic, source_zip_stamp, ArchiveReport}, list_import_files, Importer};
+use spintracker_core::services::{betclic_zip::{archive_source_if_needed, contains_betclic, source_zip_stamp, sync_daily_archive, ArchiveReport}, list_import_files, Importer};
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -190,6 +190,37 @@ pub(super) fn run(app: &AppHandle, settings: &DatabaseSettings, due: Option<Vec<
         let _ = app.emit("betclic-archive-finished", &result);
     }
     Ok(result)
+}
+
+/// Scan archived daily ZIPs independently of the incoming folder and automatic-import settings.
+pub fn synchronize(app: &AppHandle) -> Value {
+    let Ok(_guard) = JOB.try_lock() else { return json!({ "error": "busy" }) };
+    let Some((_, settings)) = active_settings(app) else { return json!({ "error": "unavailable" }) };
+    let root = match validate_settings(app, &settings) {
+        Ok(root) => root,
+        Err(error) => return json!({ "error": error }),
+    };
+    let Some(backend) = app.state::<BackendState>().ready() else { return json!({ "error": "unavailable" }) };
+    let mut paths = list_import_files(&root, daily_archive);
+    paths.sort();
+    let mut report = ArchiveReport::default();
+    let total = paths.len();
+    for (index, path) in paths.iter().enumerate() {
+        let file = path.strip_prefix(&root).unwrap_or(path).to_string_lossy().into_owned();
+        let _ = app.emit("betclic-archive-progress", json!({ "current": index + 1, "total": total, "file": file }));
+        if path.is_symlink() || !path.canonicalize().is_ok_and(|p| p.starts_with(&root)) {
+            report.issues.push((file, "protected".into()));
+            continue;
+        }
+        if let Err(err) = sync_daily_archive(backend.importer(), path, &mut report) {
+            log::warn!("[betclic] Could not synchronize {}: {err}", path.display());
+            report.issues.push((file, err.reason.into()));
+        }
+    }
+    if report.imported > 0 {
+        let _ = app.emit(HANDS_IMPORTED_EVENT, json!({ "imported": report.imported, "files": total }));
+    }
+    json!({ "success": true, "report": report })
 }
 
 pub fn manual(app: &AppHandle) -> Value {

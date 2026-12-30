@@ -5,6 +5,8 @@ import { useAutoImportStore } from './autoImportStore'
 
 const ipc = vi.hoisted(() => ({
   getAutoImport: vi.fn(),
+  syncBetclicArchives: vi.fn(),
+  archiveBetclicNow: vi.fn(),
   onAutoImportStatus: vi.fn(),
   onArchiveProgress: vi.fn(() => () => {}),
   onArchiveFinished: vi.fn(() => () => {}),
@@ -73,5 +75,27 @@ describe('auto-import startup', () => {
     finish({ ...snapshot(off), enabled: false })
     await old
     expect(useAutoImportStore.getState()).toMatchObject({ status: watching, enabled: true })
+  })
+})
+
+
+describe('Betclic archive synchronization', () => {
+  it('runs only the synchronization command and blocks another job until it finishes', async () => {
+    useAutoImportStore.setState({ archiveProgress: null, archiveResult: null, archiveSync: false })
+    ipc.syncBetclicArchives.mockClear()
+    ipc.archiveBetclicNow.mockClear()
+    const result = { report: { days: ['2026-01-03'], archived: 0, renamed: 0, trashed: 0, imported: 2, duplicates: 0, alreadyImported: 1, issues: [] } }
+    let finish!: (value: typeof result) => void
+    ipc.syncBetclicArchives.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const running = useAutoImportStore.getState().syncNow()
+    expect(useAutoImportStore.getState().archiveSync).toBe(true)
+    expect(useAutoImportStore.getState().archiveProgress).not.toBeNull()
+    await useAutoImportStore.getState().cleanNow()
+    await useAutoImportStore.getState().syncNow()
+    expect(ipc.syncBetclicArchives).toHaveBeenCalledTimes(1)
+    expect(ipc.archiveBetclicNow).not.toHaveBeenCalled()
+    finish(result)
+    await running
+    expect(useAutoImportStore.getState()).toMatchObject({ archiveSync: true, archiveProgress: null, archiveResult: result })
   })
 })

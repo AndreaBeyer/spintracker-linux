@@ -254,6 +254,35 @@ fn merge_day(root: &Path, date: NaiveDate, incoming: &[&str], report: &mut Archi
     Ok(added)
 }
 
+/// Restore a verified archive to the active database without modifying any ZIP.
+pub fn sync_daily_archive(importer: &Importer, path: &Path, report: &mut ArchiveReport) -> Checked<()> {
+    let original = snapshot(path)?;
+    let source = strict_history(&original)?;
+    let dates = source.hands.iter().map(|hand| play_date(hand)).collect::<Checked<BTreeSet<_>>>()?;
+    let items = importer.prepare_betclic(&source.hands)?;
+    for (item, text) in items.iter().zip(&source.hands) {
+        let hand = &item.hand;
+        if hand.id.as_deref() != hand_id(text) || !hand.room.as_deref().is_some_and(|room| room.starts_with("Betclic"))
+            || hand.players.len() < 2
+        {
+            return Err(failure("review", "Incomplete Betclic hand"));
+        }
+    }
+    if snapshot(path)? != original {
+        return Err(failure("review", "Archive changed during synchronization"));
+    }
+    let mut conn = importer.db.conn()?;
+    let inserted = hands::insert_archived(&mut conn, items)
+        .map_err(|source| ArchiveFailure { reason: "database", source })?;
+    report.days.extend(dates);
+    report.imported += inserted;
+    report.already_imported += source.hands.len() - inserted + source.removed;
+    if inserted > 0 {
+        importer.db.bump_data_version();
+    }
+    Ok(())
+}
+
 /// Successful days remain valid if a later day or the database fails.
 fn archive_source(
     importer: &Importer,
@@ -322,6 +351,40 @@ mod tests {
         let sample = include_str!("../../../tests/fixtures/exemple-data/Betclic/21793509_ExportHH_2026-1-3.txt");
         let hands = sample.split("------------").take(3).map(|h| h.trim().to_owned()).collect();
         (dir, importer, hands)
+    }
+
+    #[test]
+    fn synchronization_restores_missing_hands_without_changing_archive() {
+        let (dir, importer, hands) = fixture();
+        let date = play_date(&hands[0]).unwrap();
+        let path = daily_path(dir.path(), date).unwrap();
+        let original = encode(&hands).unwrap();
+        fs::write(&path, &original).unwrap();
+        let seed = dir.path().join("seed.zip");
+        fs::write(&seed, encode(&hands[..1]).unwrap()).unwrap();
+        assert_eq!(importer.import_betclic_zip(&seed).unwrap(), 1);
+        fs::remove_file(seed).unwrap();
+        let mut report = ArchiveReport::default();
+        sync_daily_archive(&importer, &path, &mut report).unwrap();
+        assert_eq!((report.imported, report.already_imported, report.archived), (2, 1, 0));
+        assert_eq!(snapshot(&path).unwrap(), original);
+        let mut repeat = ArchiveReport::default();
+        sync_daily_archive(&importer, &path, &mut repeat).unwrap();
+        assert_eq!((repeat.imported, repeat.already_imported), (0, 3));
+        assert_eq!(snapshot(&path).unwrap(), original);
+        let conn = importer.db.conn().unwrap();
+        assert_eq!(conn.query_row("SELECT COUNT(*) FROM hands", [], |row| row.get::<_, usize>(0)).unwrap(), 3);
+    }
+
+    #[test]
+    fn synchronization_rejects_damaged_archive_without_writing() {
+        let (dir, importer, _) = fixture();
+        let path = dir.path().join("broken.zip");
+        fs::write(&path, b"broken ZIP").unwrap();
+        let mut report = ArchiveReport::default();
+        assert!(sync_daily_archive(&importer, &path, &mut report).is_err());
+        assert_eq!(report.imported, 0);
+        assert_eq!(snapshot(&path).unwrap(), b"broken ZIP");
     }
 
     #[test]

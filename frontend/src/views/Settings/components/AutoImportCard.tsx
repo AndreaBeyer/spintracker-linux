@@ -11,7 +11,7 @@ const WATCHABLE_ROOMS = ['Winamax', 'Unibet', 'Betclic'] as const
 export default function AutoImportCard() {
   const { t } = useTranslation()
   const notify = useNotificationStore()
-  const { enabled, folders, detected, status, loaded, load, save, archiveFolder, archiveAuto, archiveTrashOriginals, archiveTrashAvailable, archiveProgress, cleanNow } = useAutoImportStore()
+  const { enabled, folders, detected, status, loaded, load, save, archiveFolder, archiveAuto, archiveTrashOriginals, archiveTrashAvailable, archiveProgress, cleanNow, syncNow } = useAutoImportStore()
   const [saving, setBusy] = useState(false)
   const busy = saving || !!archiveProgress
 
@@ -72,9 +72,14 @@ export default function AutoImportCard() {
               </div>
               <div className="flex flex-wrap gap-2">
                 {room === 'Betclic' && (
-                  <button className="btn-secondary" disabled={!loaded || busy} aria-describedby="betclic-cleanup-summary" onClick={() => void cleanNow()}>
-                    {t('betclicArchive.cleanNow')}
-                  </button>
+                  <>
+                    <button className="btn-secondary" disabled={!loaded || busy} aria-describedby="betclic-cleanup-summary" onClick={() => void cleanNow()}>
+                      {t('betclicArchive.cleanNow')}
+                    </button>
+                    <button className="btn-secondary" disabled={!loaded || busy || !archiveFolder} title={t('betclicArchive.syncHint')} onClick={() => void syncNow()}>
+                      {t('betclicArchive.syncNow')}
+                    </button>
+                  </>
                 )}
                 <button className="btn-secondary flex items-center gap-2" disabled={!loaded || busy} onClick={() => void addFolder(room)}>
                   <FolderOpen className="w-4 h-4" />

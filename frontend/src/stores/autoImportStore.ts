@@ -22,7 +22,9 @@ interface AutoImportState {
   archiveTrashAvailable: boolean
   archiveProgress: ArchiveProgress | null
   archiveResult: ArchiveResult | null
+  archiveSync: boolean
   cleanNow: () => Promise<void>
+  syncNow: () => Promise<void>
   dismissArchive: () => void
   loaded: boolean
   load: () => Promise<void>
@@ -43,11 +45,19 @@ export const useAutoImportStore = create<AutoImportState>((set, get) => ({
   archiveTrashAvailable: false,
   archiveProgress: null,
   archiveResult: null,
+  archiveSync: false,
   dismissArchive: () => set({ archiveResult: null }),
   cleanNow: async () => {
     if (get().archiveProgress) return
-    set({ archiveProgress: { current: 0, total: 0, file: '' }, archiveResult: null })
+    set({ archiveProgress: { current: 0, total: 0, file: '' }, archiveResult: null, archiveSync: false })
     const archiveResult = await ipcService.archiveBetclicNow()
+    set({ archiveResult, archiveProgress: null })
+  },
+
+  syncNow: async () => {
+    if (get().archiveProgress) return
+    set({ archiveProgress: { current: 0, total: 0, file: '' }, archiveResult: null, archiveSync: true })
+    const archiveResult = await ipcService.syncBetclicArchives()
     set({ archiveResult, archiveProgress: null })
   },
 
@@ -80,7 +90,7 @@ export const useAutoImportStore = create<AutoImportState>((set, get) => ({
   listen: () => {
     let refreshTimer: ReturnType<typeof setTimeout> | null = null
     const stopProgress = ipcService.onArchiveProgress(archiveProgress => set({ archiveProgress, archiveResult: null }))
-    const stopFinished = ipcService.onArchiveFinished(archiveResult => set({ archiveResult, archiveProgress: null }))
+    const stopFinished = ipcService.onArchiveFinished(archiveResult => set({ archiveResult, archiveProgress: null, archiveSync: false }))
     // After registration, the snapshot and live events cover both sides of startup.
     const stopStatus = ipcService.onAutoImportStatus((status) => {
       statusRevision++
