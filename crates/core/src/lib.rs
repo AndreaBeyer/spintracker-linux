@@ -1,6 +1,7 @@
 //! Core of the SpinTracker backend: business logic with no dependency on Tauri.
 
 pub mod api;
+pub mod calendar;
 pub mod db;
 pub mod engines;
 pub mod error;

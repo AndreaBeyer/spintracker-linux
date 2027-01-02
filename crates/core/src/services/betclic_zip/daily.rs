@@ -4,7 +4,7 @@ use std::fs::{self, File};
 use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
 
-use chrono::{NaiveDate, NaiveDateTime};
+use chrono::NaiveDate;
 use serde::Serialize;
 
 use super::{encode, hand_id, read_entries, Histories, MAX_BYTES};
@@ -79,8 +79,9 @@ pub fn source_zip_stamp(path: &Path) -> Option<String> {
 pub fn archive_source_if_needed(
     importer: &Importer, path: &Path, root: &Path, report: &mut ArchiveReport, force: bool,
 ) -> Checked<bool> {
+    ensure_local_archive_root(root)?;
     let canonical = path.canonicalize().ok();
-    let stamp = source_zip_stamp(path);
+    let stamp = source_zip_stamp(path).map(|s| format!("local-date-v1:{s}"));
     let key = canonical.as_deref().and_then(Path::to_str).zip(root.to_str()).zip(stamp.as_deref());
     if let Some(((source, destination), stamp)) = key {
         if !force {
@@ -97,7 +98,7 @@ pub fn archive_source_if_needed(
             }
         }
         let days = archive_source(importer, path, root, report)?;
-        if source_zip_stamp(path).as_deref() == Some(stamp) {
+        if source_zip_stamp(path).map(|s| format!("local-date-v1:{s}")).as_deref() == Some(stamp) {
             let saved = (|| -> Result<()> {
                 let conn = importer.db.conn()?;
                 betclic_archives::record(&conn, source, destination, stamp, &days)
@@ -151,10 +152,59 @@ fn play_date(text: &str) -> Checked<NaiveDate> {
     if dates.next().is_some() {
         return Err(failure("invalidDate", "Ambiguous play date"));
     }
-    let raw = raw.strip_suffix("(UTC)").unwrap_or(raw).trim();
-    ["%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y/%m/%d %H:%M:%S"].iter()
-        .find_map(|format| NaiveDateTime::parse_from_str(raw, format).ok())
-        .map(|date| date.date()).ok_or_else(|| failure("invalidDate", "Invalid play date"))
+    crate::calendar::local_day_from_utc(raw).ok_or_else(|| failure("invalidDate", "Invalid play date"))
+}
+
+const LOCAL_DATE_MARKER: &str = ".betclic-archive-local-date-v1";
+const LOCAL_DATE_VERSION: &[u8] = b"local-date-v1\n";
+const INCOMPLETE_RECLASSIFICATION: &str = ".betclic-archive-reclassification-incomplete";
+
+/// Do not add local-day data to a legacy UTC archive. Existing archives must be reclassified
+/// together with the standalone Betclic Archive utility; a new root is safe to initialize.
+fn ensure_local_archive_root(root: &Path) -> Checked<()> {
+    if root.join(INCOMPLETE_RECLASSIFICATION).symlink_metadata().is_ok() {
+        return Err(failure("review", "Archive reclassification is incomplete"));
+    }
+    let marker = root.join(LOCAL_DATE_MARKER);
+    fn verify_marker(path: &Path) -> Checked<()> {
+        if !path.symlink_metadata()?.is_file() || fs::read(path)? != LOCAL_DATE_VERSION {
+            return Err(failure("review", "Invalid local-date archive marker"));
+        }
+        Ok(())
+    }
+    if marker.symlink_metadata().is_ok() {
+        return verify_marker(&marker);
+    }
+    // A conservative recursive check: refuse an unmarked root containing any ZIP.
+    fn has_zip(dir: &Path) -> std::io::Result<bool> {
+        for entry in fs::read_dir(dir)? {
+            let entry = entry?;
+            let ty = entry.file_type()?;
+            if ty.is_symlink() || (ty.is_dir() && has_zip(&entry.path())?) ||
+                (ty.is_file() && entry.path().extension().is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+    if has_zip(root)? {
+        // A concurrent standalone writer may have initialized this root meanwhile.
+        if marker.symlink_metadata().is_ok() {
+            return verify_marker(&marker);
+        }
+        return Err(failure("review", "Reclassify the existing UTC archive before adding local-day histories"));
+    }
+    let mut temp = tempfile::NamedTempFile::new_in(root)?;
+    temp.write_all(LOCAL_DATE_VERSION)?;
+    temp.as_file().sync_all()?;
+    match temp.persist_noclobber(&marker) {
+        Ok(_) => {}
+        Err(err) if err.error.kind() == std::io::ErrorKind::AlreadyExists => verify_marker(&marker)?,
+        Err(err) => return Err(err.error.into()),
+    }
+    #[cfg(unix)]
+    File::open(root)?.sync_all()?;
+    Ok(())
 }
 
 fn daily_location(root: &Path, date: NaiveDate) -> PathBuf {
@@ -351,6 +401,35 @@ mod tests {
         let sample = include_str!("../../../tests/fixtures/exemple-data/Betclic/21793509_ExportHH_2026-1-3.txt");
         let hands = sample.split("------------").take(3).map(|h| h.trim().to_owned()).collect();
         (dir, importer, hands)
+    }
+
+    #[test]
+    fn local_day_archive_preserves_utc_and_refuses_unmarked_legacy_root() {
+        use chrono::TimeZone;
+        let (dir, importer, mut hands) = fixture();
+        let root = dir.path().join("archive");
+        fs::create_dir(&root).unwrap();
+        let local = chrono::NaiveDate::from_ymd_opt(2027, 1, 2).unwrap().and_hms_opt(0, 15, 0).unwrap();
+        let utc = chrono::Local.from_local_datetime(&local).single().unwrap().naive_utc();
+        hands[0] = hands[0].replace("2026-01-03 02:10:06", &utc.to_string());
+        let bytes = encode(&hands[..1]).unwrap();
+        let source = dir.path().join("source.zip");
+        fs::write(&source, &bytes).unwrap();
+        let legacy = daily_path(&root, utc.date()).unwrap();
+        fs::write(&legacy, &bytes).unwrap();
+        let mut report = ArchiveReport::default();
+        assert!(archive_source_if_needed(&importer, &source, &root, &mut report, false).is_err());
+        assert_eq!(snapshot(&legacy).unwrap(), bytes);
+        assert_eq!(snapshot(&source).unwrap(), bytes);
+        fs::remove_file(legacy).unwrap();
+        assert!(archive_source_if_needed(&importer, &source, &root, &mut report, false).unwrap());
+        assert_eq!(fs::read(root.join(LOCAL_DATE_MARKER)).unwrap(), LOCAL_DATE_VERSION);
+        assert!(daily_location(&root, local.date()).exists());
+        assert_eq!(snapshot(&source).unwrap(), bytes);
+        let conn = importer.db.conn().unwrap();
+        assert_eq!(conn.query_row("SELECT date_time FROM hands", [], |r| r.get::<_, String>(0)).unwrap(), utc.to_string());
+        fs::write(root.join(INCOMPLETE_RECLASSIFICATION), "").unwrap();
+        assert!(archive_source_if_needed(&importer, &source, &root, &mut report, false).is_err());
     }
 
     #[test]
