@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import CardTile from '@/components/common/CardTile'
 import type { Json } from '@/services/ipcService'
-import { parseCards } from '@/utils/formatters'
+import { parseCards, parseUtcTimestamp } from '@/utils/formatters'
 
 interface HandsTableProps {
   hands: Json[]
@@ -19,7 +19,7 @@ const handCev = (hand: Json): number => (hand.ev_chips !== null && hand.ev_chips
 const signedClass = (value: number) => (value > 0 ? 'text-profit-positive/80' : value < 0 ? 'text-profit-negative/80' : 'text-gray-500')
 
 function formatHandTime(dateTime: string): string {
-  const date = new Date(dateTime)
+  const date = parseUtcTimestamp(dateTime)
   const dateStr = date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })
   const timeStr = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   return `${dateStr} ${timeStr}`

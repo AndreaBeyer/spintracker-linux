@@ -1,3 +1,4 @@
+import { parseUtcTimestamp } from '@/utils/formatters'
 import type { Json } from '@/services/ipcService'
 import i18n from '@/i18n'
 import { DEFAULT_STAT_TONE_SETTINGS, effectiveBaseline, statTone, type StatToneSettings } from '@/utils/statTone'
@@ -202,7 +203,7 @@ export const formatChips = (value: Json) => {
 }
 export const formatHandDate = (date: Json = '') => {
   if (!date) return '--'
-  const d = new Date(String(date).replace(' ', 'T'))
+  const d = parseUtcTimestamp(String(date))
   if (Number.isNaN(d.getTime())) return String(date).slice(0, 10)
   return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: '2-digit' })
 }

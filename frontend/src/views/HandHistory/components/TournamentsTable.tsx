@@ -1,3 +1,4 @@
+import { parseUtcTimestamp } from '@/utils/formatters'
 import LoadingState from '@/components/ui/LoadingState'
 import { Fragment } from 'react'
 import { ArrowUpDown, ChevronDown, ChevronRight, Play } from 'lucide-react'
@@ -30,7 +31,7 @@ const handCev = (h: Json): number => (h.ev_chips !== null && h.ev_chips !== unde
 const formatCev = (cev: number | null | undefined) => (cev === null || cev === undefined ? '—' : `${cev > 0 ? '+' : ''}${cev.toFixed(1)}`)
 const signed = (value: number) => (value > 0 ? 'text-profit-positive' : value < 0 ? 'text-profit-negative' : 'text-gray-500')
 const formatHandTime = (dateTime: string) =>
-  new Date(dateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  parseUtcTimestamp(dateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
 export default function TournamentsTable({
   tournaments, selectedTournament, tournamentHands, isLoadingHands, sortBy,

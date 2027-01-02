@@ -1,3 +1,4 @@
+import { parseUtcTimestamp } from '@/utils/formatters'
 import LoadingState from '@/components/ui/LoadingState'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BarChart3, ChevronRight, Crown, Fish, Info, Layers, Play, Save, Upload, Users } from 'lucide-react'
@@ -335,7 +336,7 @@ export default function RangeResearch() {
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center justify-between mb-0.5">
                                   <span className={clsx('text-[10px] font-black uppercase tracking-tighter', actionClass(handAction(hand)))}>{handAction(hand)}</span>
-                                  <span className="text-[9px] text-gray-600 font-mono">{hand.date || hand.Date ? new Date(hand.date || hand.Date).toLocaleDateString() : ''}</span>
+                                  <span className="text-[9px] text-gray-600 font-mono">{hand.date || hand.Date ? parseUtcTimestamp(hand.date || hand.Date).toLocaleDateString() : ''}</span>
                                 </div>
                                 <div className="flex items-center gap-2">
                                   <span className={clsx('text-xs font-bold', profit >= 0 ? 'text-profit-positive' : 'text-profit-negative')}>

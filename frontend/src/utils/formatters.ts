@@ -1,5 +1,11 @@
 type Nullable<T> = T | null | undefined
 
+/** Backend hand and session timestamps are UTC, even when the serialized zone is absent. */
+export function parseUtcTimestamp(value: string): Date {
+  const clean = value.trim().replace(/ ?\(UTC\)$/, '').replace(' ', 'T')
+  return new Date(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(clean) ? clean + 'Z' : clean)
+}
+
 export function formatNumber(
   value: Nullable<number>,
   options: { locale?: string; decimals?: number; style?: keyof Intl.NumberFormatOptionsStyleRegistry } = {},
@@ -37,7 +43,7 @@ export function formatDate(
   const { locale = 'fr-FR', format = 'short' } = options
 
   try {
-    const date = new Date(dateStr)
+    const date = parseUtcTimestamp(dateStr)
     if (format === 'date-only') {
       return date.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: '2-digit' })
     }

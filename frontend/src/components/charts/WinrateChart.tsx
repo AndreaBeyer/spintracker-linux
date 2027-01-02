@@ -1,3 +1,4 @@
+import { formatDate } from '@/utils/formatters'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as echarts from 'echarts'
 import { useTranslation } from 'react-i18next'
@@ -36,7 +37,7 @@ const STATS_BOX_START = { x: 104, y: 28 }
 function toPoints(raw: Json): ChartPoint[] {
   if (Array.isArray(raw)) {
     return raw.map((item, index) => ({
-      label: item.date || `#${index + 1}`,
+      label: item.date ? formatDate(item.date) : `#${index + 1}`,
       tournament: Number(item.tournament) || 0,
       chipsWon: item.profit ?? item.realWin ?? 0,
       netExpected: item.cumulative ?? item.theoricalWin ?? 0,

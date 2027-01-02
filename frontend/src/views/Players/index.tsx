@@ -1,3 +1,4 @@
+import { parseUtcTimestamp } from '@/utils/formatters'
 import LoadingState from '@/components/ui/LoadingState'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
@@ -161,7 +162,7 @@ export default function Players() {
     if (!playerHands?.hands) return
 
     const value = (hand: Json): number => {
-      if (field === 'date') return new Date(hand.date_time).getTime()
+      if (field === 'date') return parseUtcTimestamp(hand.date_time).getTime()
       if (field === 'profit') return handProfit(hand)
       return hand.ev_chips || 0
     }
@@ -443,8 +444,8 @@ export default function Players() {
                               <td className="px-4 py-3 text-center">{expanded ? <ChevronDown className="w-4 h-4 text-primary-400 mx-auto" /> : <ChevronRight className="w-4 h-4 text-gray-500 mx-auto" />}</td>
                               <td className="px-4 py-3 text-gray-300 text-sm">
                                 <div className="flex flex-col">
-                                  <span>{new Date(hand.date_time).toLocaleDateString()}</span>
-                                  <span className="text-xs text-gray-500">{new Date(hand.date_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                                  <span>{parseUtcTimestamp(hand.date_time).toLocaleDateString()}</span>
+                                  <span className="text-xs text-gray-500">{parseUtcTimestamp(hand.date_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                                 </div>
                               </td>
                               <td className="px-4 py-3">

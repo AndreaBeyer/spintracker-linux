@@ -18,7 +18,7 @@ import { customDateOnly, customPeriodDraft, validCustomPeriod, useFilterStore, t
 import { useNotificationStore } from '@/stores/notificationStore'
 import { useProgressStore } from '@/stores/progressStore'
 import { useUpdateStore } from '@/stores/updateStore'
-import { formatCurrency, formatDate } from '@/utils/formatters'
+import { formatCurrency, formatDate, parseUtcTimestamp } from '@/utils/formatters'
 import { canShowHudTab } from '@/utils/hudNavigation'
 import { heroRoomOf, selectedHeroNames, toggleHero } from '@/utils/heroNames'
 import { displayPlayerName } from '@/utils/playerName'
@@ -31,7 +31,7 @@ const PLAYER_SEARCH_DELAY_MS = 200
 
 function formatTime(dateStr: string | null | undefined): string {
   if (!dateStr) return '—'
-  return new Date(dateStr).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  return parseUtcTimestamp(dateStr).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 }
 
 const menuPanel = 'absolute top-full mt-1.5 z-50 flex flex-col rounded-[10px] border border-dark-200 bg-dark-300 shadow-xl'

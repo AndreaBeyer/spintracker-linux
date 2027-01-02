@@ -1,3 +1,4 @@
+import { parseUtcTimestamp } from '@/utils/formatters'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -198,7 +199,7 @@ export default function Adherence() {
       <li key={entry.handId} className="rounded-lg border border-dark-200 bg-dark-600 p-3">
         <div className="flex items-baseline justify-between gap-2">
           <span className="font-mono text-[15px] font-bold text-gray-100">{formatCards(entry.cards) || entry.handClass}</span>
-          <span className="text-xs text-gray-500">{entry.playedAt ? new Date(entry.playedAt).toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }) : ''}</span>
+          <span className="text-xs text-gray-500">{entry.playedAt ? parseUtcTimestamp(entry.playedAt).toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }) : ''}</span>
           <button className="ml-auto text-xs text-info hover:underline" onClick={() => void openReplayer(entry.handId, heroName)}>
             {t('ranges.adherence.replay')}
           </button>
@@ -357,7 +358,7 @@ export default function Adherence() {
                             >
                               <span className="font-mono font-bold text-gray-100">{formatCards(hand.cards) || hand.handClass}</span>
                               <span className="text-gray-500">
-                                {hand.playedAt ? new Date(hand.playedAt).toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }) : ''}
+                                {hand.playedAt ? parseUtcTimestamp(hand.playedAt).toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }) : ''}
                               </span>
                               <span className="ml-auto text-info">{t('ranges.adherence.replay')}</span>
                             </button>
