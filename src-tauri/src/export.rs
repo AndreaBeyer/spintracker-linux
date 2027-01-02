@@ -19,11 +19,8 @@ const EXPORT_HAND_LIMIT: u64 = 1_000_000;
 
 /// "2026-05-25 14:30:00" -> "2026-5-25" (unpadded, like the Betclic exports).
 fn day_key(date_time: &str) -> Option<String> {
-    let mut parts = date_time.get(..10)?.split('-');
-    let year: u32 = parts.next()?.parse().ok()?;
-    let month: u32 = parts.next()?.parse().ok()?;
-    let day: u32 = parts.next()?.parse().ok()?;
-    Some(format!("{year}-{month}-{day}"))
+    let day = spintracker_core::calendar::local_day_from_utc(date_time)?;
+    Some(day.format("%Y-%-m-%-d").to_string())
 }
 
 // Buy-ins are stored as floats; two amounts closer than this are the same stake.
@@ -64,15 +61,15 @@ impl ExportFilter {
     }
 
     fn matches(&self, hand: &Value) -> bool {
-        // `date_time` starts with the ISO date, so a string comparison orders days correctly.
-        let day = hand["date_time"].as_str().and_then(|d| d.get(..10));
+        // The user's inclusive dates are local calendar days.
+        let day = hand["date_time"].as_str().and_then(spintracker_core::calendar::local_day_from_utc).map(|d| d.to_string());
         if let Some(from) = &self.date_from {
-            if day.is_none_or(|d| d < from.as_str()) {
+            if day.as_deref().is_none_or(|d| d < from.as_str()) {
                 return false;
             }
         }
         if let Some(to) = &self.date_to {
-            if day.is_none_or(|d| d > to.as_str()) {
+            if day.as_deref().is_none_or(|d| d > to.as_str()) {
                 return false;
             }
         }
@@ -188,6 +185,12 @@ mod tests {
         json!({ "room": room, "buy_in": buy_in, "date_time": date_time })
     }
 
+    fn local_utc(raw: &str) -> String {
+        use chrono::TimeZone;
+        let local = chrono::NaiveDateTime::parse_from_str(raw, "%Y-%m-%d %H:%M:%S").unwrap();
+        chrono::Local.from_local_datetime(&local).single().unwrap().naive_utc().to_string()
+    }
+
     fn filter(json: Value) -> ExportFilter {
         serde_json::from_value(json).expect("valid filter")
     }
@@ -202,10 +205,10 @@ mod tests {
     #[test]
     fn the_date_range_is_inclusive_on_both_days() {
         let f = filter(json!({ "dateFrom": "2026-05-01", "dateTo": "2026-05-31" }));
-        assert!(f.matches(&hand("Winamax", 5.0, "2026-05-01 00:00:00")));
-        assert!(f.matches(&hand("Winamax", 5.0, "2026-05-31 23:59:59")));
-        assert!(!f.matches(&hand("Winamax", 5.0, "2026-04-30 23:59:59")));
-        assert!(!f.matches(&hand("Winamax", 5.0, "2026-06-01 00:00:00")));
+        assert!(f.matches(&hand("Winamax", 5.0, &local_utc("2026-05-01 00:00:00"))));
+        assert!(f.matches(&hand("Winamax", 5.0, &local_utc("2026-05-31 23:59:59"))));
+        assert!(!f.matches(&hand("Winamax", 5.0, &local_utc("2026-04-30 23:59:59"))));
+        assert!(!f.matches(&hand("Winamax", 5.0, &local_utc("2026-06-01 00:00:00"))));
     }
 
     #[test]

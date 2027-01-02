@@ -296,9 +296,9 @@ pub fn get_hands(conn: &Connection, q: &HandsQuery) -> Result<Value> {
 /// without fetching the hands themselves. Counts the same hands as `get_hands`.
 pub fn export_summary(conn: &Connection) -> Result<Value> {
     let mut stmt = conn.prepare(&format!(
-        "SELECT h.room, h.buy_in, substr(h.date_time, 1, 10) AS day, COUNT(*), COALESCE(SUM(LENGTH(h.result)), 0)
+        "SELECT h.room, h.buy_in, date(h.date_time, 'localtime') AS day, COUNT(*), COALESCE(SUM(LENGTH(h.result)), 0)
          FROM hands h {join}
-         WHERE h.player_count <= 3 AND h.result IS NOT NULL AND h.result != '' AND h.date_time IS NOT NULL
+         WHERE h.player_count <= 3 AND h.result IS NOT NULL AND h.result != '' AND date(h.date_time, 'localtime') IS NOT NULL
          GROUP BY h.room, h.buy_in, day
          ORDER BY day",
         join = hero_join(None)

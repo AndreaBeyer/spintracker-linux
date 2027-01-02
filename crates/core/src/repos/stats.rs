@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use chrono::{Datelike, NaiveDate, NaiveDateTime, Utc};
+use chrono::{Datelike, NaiveDate, NaiveDateTime};
 use rusqlite::types::Value as SqlValue;
 use rusqlite::{Connection, ToSql};
 use serde::{Deserialize, Serialize};
@@ -764,7 +764,7 @@ pub fn dashboard_stats(conn: &Connection, q: &StatsQuery) -> Result<Value> {
             "spins": group.spins, "chips": group.chips,
         })).collect::<Vec<_>>()
     });
-    let sessions_this_month = count_in_month_of(sessions.iter().map(|s| s.start), Utc::now().naive_utc());
+    let sessions_this_month = count_in_month_of(sessions.iter().map(|s| s.start.and_utc().with_timezone(&chrono::Local).naive_local()), chrono::Local::now().naive_local());
 
     Ok(json!({
         "total_hands": total_hands,

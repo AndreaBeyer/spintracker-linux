@@ -149,6 +149,33 @@ fn export_summary_counts_the_hands_the_list_returns() {
     assert!(buckets.iter().all(|x| x["day"].as_str().is_some_and(|d| d.len() == 10) && x["bytes"].as_i64().unwrap() > 0));
 }
 
+#[test]
+fn export_days_and_today_bounds_agree_across_local_midnight() {
+    use chrono::{Local, NaiveDate, TimeZone};
+    let dir = tempfile::tempdir().unwrap();
+    let b = Backend::open(dir.path(), None).unwrap();
+    let conn = b.database().conn().unwrap();
+    let date = NaiveDate::from_ymd_opt(2027, 1, 2).unwrap();
+    let midnight = Local.from_local_datetime(&date.and_hms_opt(0, 0, 0).unwrap()).single().unwrap().naive_utc();
+    let times = [midnight - chrono::Duration::seconds(1), midnight + chrono::Duration::minutes(13)];
+    for (index, time) in times.iter().enumerate() {
+        let id = format!("demo-{index}");
+        conn.execute("INSERT INTO hands(id, game_id, room, date_time, buy_in, player_count, result)
+            VALUES (?1, ?1, 'Betclic.fr', ?2, 1, 2, 'synthetic history')",
+            rusqlite::params![id, time.to_string()]).unwrap();
+        conn.execute("INSERT INTO player_hands(hand_id, player_name, cards) VALUES (?1, 'Demo Hero', 'As Ks')", [id]).unwrap();
+    }
+    drop(conn);
+    let summary = b.handle("GET", "/db/export-summary", None).body;
+    let buckets = summary["data"].as_array().unwrap();
+    assert_eq!(buckets.len(), 2);
+    assert_eq!(buckets[0]["day"], "2027-01-01");
+    assert_eq!(buckets[1]["day"], "2027-01-02");
+    let hands = b.handle("POST", "/db/hands", Some(json!({"dateFrom": midnight.to_string(), "limit": 10}))).body;
+    assert_eq!(hands["data"]["total"], 1);
+    assert_eq!(hands["data"]["hands"][0]["date_time"], times[1].to_string());
+}
+
 
 #[test]
 fn multiple_buy_ins_filter_every_global_view_without_duplicate_hands() {

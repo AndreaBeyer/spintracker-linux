@@ -54,7 +54,7 @@ pub(crate) fn averages(
     let mut days = BTreeSet::new();
     for (start, end) in sessions {
         // With gaps capped at two hours, every intervening date has a hand.
-        days.extend(start.date().iter_days().take_while(|day| *day <= end.date()));
+        days.extend(crate::calendar::local_day(start).iter_days().take_while(|day| *day <= crate::calendar::local_day(end)));
     }
     let hours = active_milliseconds as f64 / chrono::Duration::hours(1).num_milliseconds() as f64;
     let per_day = |value: f64| (!days.is_empty()).then(|| value / days.len() as f64);
@@ -78,7 +78,7 @@ mod tests {
 
     #[test]
     fn averages_count_shared_dates_once_and_exclude_session_breaks() {
-        let start = NaiveDate::from_ymd_opt(2026, 1, 1).unwrap().and_hms_opt(23, 30, 0).unwrap();
+        let start = chrono::TimeZone::from_local_datetime(&chrono::Local, &NaiveDate::from_ymd_opt(2026, 1, 1).unwrap().and_hms_opt(23, 30, 0).unwrap()).single().unwrap().naive_utc();
         let later = start + Duration::hours(6);
         let sessions = [(start, start + Duration::hours(1)), (later, later + Duration::minutes(30))];
         let result = averages(sessions.into_iter(), Duration::minutes(90).num_milliseconds(), 12, -6.0, 9.0);
