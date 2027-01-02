@@ -10,6 +10,7 @@ fn filters_intersect_and_related_rows_leave_other_rooms_intact() {
     let dir = tempfile::tempdir().unwrap();
     let backend = Backend::open(dir.path(), None).unwrap();
     let conn = backend.database().conn().unwrap();
+    // The filter dates are local days while the stored dates remain UTC.
     for (id, room, buy_in, day) in [
         ("remove", "Betclic.fr", 0.2, "2026-12-21 23:59:59"),
         ("different_date", "Betclic", 0.2, "2026-12-22 00:00:00"),
@@ -17,8 +18,10 @@ fn filters_intersect_and_related_rows_leave_other_rooms_intact() {
         ("different_buy_in", "Betclic", 1.0, "2026-12-21 12:00:00"),
         ("unibet", "Unibet", 1.0, "2026-12-21 12:00:00"),
     ] {
+        let local = chrono::NaiveDateTime::parse_from_str(day, "%Y-%m-%d %H:%M:%S").unwrap();
+        let utc = chrono::TimeZone::from_local_datetime(&chrono::Local, &local).single().unwrap().naive_utc();
         conn.execute("INSERT INTO hands(id, room, buy_in, date_time, player_count) VALUES(?1, ?2, ?3, ?4, 3)",
-            params![id, room, buy_in, day]).unwrap();
+            params![id, room, buy_in, utc.to_string()]).unwrap();
         conn.execute("INSERT INTO player_hands(hand_id, player_name, net_profit, net_won_adjusted)
             VALUES(?1, 'Shared player', 1, 2)", [id]).unwrap();
         conn.execute("INSERT INTO custom_stat_hits(stat_id, hand_id, player_name, bits)

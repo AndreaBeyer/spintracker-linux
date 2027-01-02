@@ -44,8 +44,8 @@ pub struct Plan {
 const MATCHES: &str = "
     (?1 IS NULL OR LOWER(TRIM(room)) IN (?1, ?1 || '.fr', ?1 || '.com'))
     AND (?2 IS NULL OR ROUND(buy_in * 100) = ?2)
-    AND (?3 IS NULL OR substr(date_time, 1, 10) >= ?3)
-    AND (?4 IS NULL OR substr(date_time, 1, 10) <= ?4)";
+    AND (?3 IS NULL OR date(date_time, 'localtime') >= ?3)
+    AND (?4 IS NULL OR date(date_time, 'localtime') <= ?4)";
 
 impl Filter {
     fn validate(&self) -> Result<()> {
