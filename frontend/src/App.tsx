@@ -15,6 +15,7 @@ import { useFilterStore } from '@/stores/filterStore'
 import { useUpdateStore } from '@/stores/updateStore'
 import { heroNamesOf } from '@/utils/heroNames'
 import { canShowHudTab } from '@/utils/hudNavigation'
+import { toIsoDay } from '@/utils/exportFilter'
 
 const Dashboard = lazy(() => import('@/views/Dashboard'))
 const HandHistory = lazy(() => import('@/views/HandHistory'))
@@ -53,6 +54,26 @@ export default function App() {
   useEffect(() => {
     if (hasHydrated && isInitialized) void refreshAll()
   }, [heroName, dateRange, customDateFrom, customDateTo, buyIn, simultaneousTables, selectedSession, hasHydrated, isInitialized, refreshAll])
+
+  // An open window or resumed laptop must not keep yesterday's rolling period.
+  useEffect(() => {
+    if (!isInitialized || !hasHydrated) return
+    let day = toIsoDay(new Date())
+    const check = () => {
+      const current = toIsoDay(new Date())
+      if (current === day) return
+      day = current
+      void refreshAll()
+    }
+    const timer = setInterval(check, 30_000)
+    window.addEventListener('focus', check)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', check)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [isInitialized, hasHydrated, refreshAll])
 
   return (
     <>

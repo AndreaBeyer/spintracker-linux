@@ -1,3 +1,4 @@
+import { useAppStore } from '@/stores/appStore'
 import LoadingState from '@/components/ui/LoadingState'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -44,6 +45,7 @@ export default function Stats() {
   const { t } = useTranslation()
   const heroName = useFilterStore((s) => s.heroName)
   const buyIn = useFilterStore((s) => s.buyIn)
+  const lastUpdate = useAppStore((s) => s.lastUpdate)
   const dateRange = useFilterStore((s) => s.dateRange)
   const customFrom = useFilterStore((s) => s.customDateFrom)
   const customTo = useFilterStore((s) => s.customDateTo)
@@ -114,7 +116,7 @@ export default function Stats() {
       clearTimeout(timer)
     }
   // `customStats` changes when a custom stat is saved, deleted or finished computing.
-  }, [heroName, buyIn, dateRange, customFrom, customTo, selectedSession, statsScope, selectedOpponent, customStats])
+  }, [heroName, buyIn, dateRange, customFrom, customTo, selectedSession, statsScope, selectedOpponent, customStats, lastUpdate])
 
   const model = useMemo(() => createHudModel(stats), [stats])
   const needle = opponentSearch.toLowerCase()

@@ -38,6 +38,22 @@ describe('getDateRangeParams', () => {
     }
   })
 
+  it('recomputes today across the new year local midnight', () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date(2027, 0, 1, 23, 55))
+      const before = getDateRangeParams({ dateRange: 'today', ...none }).dateFrom
+      vi.setSystemTime(new Date(2027, 0, 2, 0, 15))
+      const after = getDateRangeParams({ dateRange: 'today', ...none }).dateFrom
+      expect(before).not.toBe(after)
+      const boundary = new Date(2027, 0, 2)
+      expect(new Date(after!.replace(' ', 'T') + 'Z').getTime()).toBe(boundary.getTime())
+      if (Intl.DateTimeFormat().resolvedOptions().timeZone === 'Europe/Paris') {
+        expect(after).toBe('2027-01-01 23:00:00')
+      }
+    } finally { vi.useRealTimers() }
+  })
+
   it('leaves the bounds open for "all"', () => {
     expect(getDateRangeParams({ dateRange: 'all', ...none })).toEqual({ dateFrom: null, dateTo: null })
   })

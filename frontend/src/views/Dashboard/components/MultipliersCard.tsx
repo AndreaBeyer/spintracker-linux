@@ -1,3 +1,4 @@
+import { useAppStore } from '@/stores/appStore'
 import { useEffect, useState } from 'react'
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -35,6 +36,7 @@ export default function MultipliersCard() {
   const navigate = useNavigate()
   const showMultiplier = useHandsStore((s) => s.showMultiplier)
   const heroName = useFilterStore((s) => s.heroName)
+  const lastUpdate = useAppStore((s) => s.lastUpdate)
   const dateRange = useFilterStore((s) => s.dateRange)
   const selectedSession = useFilterStore((s) => s.selectedSession)
   const simultaneousTables = useFilterStore((s) => s.simultaneousTables)
@@ -69,7 +71,7 @@ export default function MultipliersCard() {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [simultaneousTables, heroName, dateRange, selectedSession, customDateFrom, customDateTo, buyIn])
+  }, [simultaneousTables, heroName, dateRange, selectedSession, customDateFrom, customDateTo, buyIn, lastUpdate])
 
   const totalGames = stats.reduce((sum, s) => sum + s.totalCount, 0)
   const totalWins = stats.reduce((sum, s) => sum + s.winCount, 0)

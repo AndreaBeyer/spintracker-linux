@@ -7,6 +7,7 @@ import Card from '@/components/ui/Card'
 import { ipcService } from '@/services/ipcService'
 import { useFilterStore } from '@/stores/filterStore'
 import { useHandsStore } from '@/stores/handsStore'
+import { useAppStore } from '@/stores/appStore'
 import { useReplayerStore } from '@/stores/replayerStore'
 import HandDetails from './components/HandDetails'
 import HandsTable from './components/HandsTable'
@@ -29,6 +30,7 @@ function Pagination({ page, totalPages, onPage }: { page: number; totalPages: nu
 export default function HandHistory() {
   const { t } = useTranslation()
   const hands = useHandsStore()
+  const lastUpdate = useAppStore((s) => s.lastUpdate)
   const heroName = useFilterStore((s) => s.heroName)
   const dateRange = useFilterStore((s) => s.dateRange)
   const simultaneousTables = useFilterStore((s) => s.simultaneousTables)
@@ -48,7 +50,7 @@ export default function HandHistory() {
 
   useEffect(() => {
     setPage(1)
-  }, [heroName, dateRange, customDateFrom, customDateTo, buyIn, simultaneousTables, selectedSession, setPage])
+  }, [heroName, dateRange, customDateFrom, customDateTo, buyIn, simultaneousTables, selectedSession, lastUpdate, setPage])
 
   // The "left my range" filter only exists for players who built ranges; its count is for all time.
   const [deviationCount, setDeviationCount] = useState<number | null>(null)
